@@ -1,6 +1,6 @@
 # 🚀 initrc - The Autonomous SRE Framework
 
-![Version](https://img.shields.io/badge/version-v2.6.6-blue)
+![Version](https://img.shields.io/badge/version-v2.6.7-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![OS Support](https://img.shields.io/badge/os-macOS%20%7C%20Ubuntu%20%7C%20Debian%20%7C%20Fedora%20%7C%20AlmaLinux-orange)
 ![Linux CI](https://github.com/rafale2k/initrc/actions/workflows/linux-distros.yml/badge.svg)
@@ -268,21 +268,12 @@ ha            # コマンド一覧を fzf で検索して即実行
 ## 🚀 Latest Updates
 <!-- RELEASE_NOTES_START -->
 
-## [v2.6.6] - 2026-11-16
-
-> ### 🤖 AI Release Summary
-> SREとして、今回の変更はまさに勝利の報告だ！
-
-1.  余計なものを排除し、構成がさらに洗練されたぞ！✨
-2.  最重要！多数のCVEを根本から解決！セキュリティの堅牢性を爆上げだ！🔒
-3.  見た目もぬかりなく！OGP画像を最新化し、視覚的な魅力もバッチリだ！🖼️
-
----
+## [v2.6.7] - 2026-12-04
+- chore(submodule): bump the submodules group with 2 updates (a64b0a3)
+- chore(submodule): bump the submodules group with 2 updates (b3d9e2a)
+- chore: regenerate OGP image [skip ci] (9e0370b)
+- chore: release v2.6.6 (8d097a1)
 - chore: remove .mailmap (50c9d26)
-- fix(docker): mitigate CVEs by updating git, musl, openssh-client, and sqlite-libs from edge (cf9d802)
-- chore: regenerate OGP image [skip ci] (79dac32)
-- chore: release v2.6.5 (f970070)
-- chore(submodule): bump the submodules group with 2 updates (d2afce5)
 
 <!-- RELEASE_NOTES_END -->
 

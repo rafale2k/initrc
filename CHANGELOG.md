@@ -1,3 +1,10 @@
+## [v2.6.7] - 2026-12-04
+- chore(submodule): bump the submodules group with 2 updates (a64b0a3)
+- chore(submodule): bump the submodules group with 2 updates (b3d9e2a)
+- chore: regenerate OGP image [skip ci] (9e0370b)
+- chore: release v2.6.6 (8d097a1)
+- chore: remove .mailmap (50c9d26)
+
 ## [v2.6.6] - 2026-11-16
 
 > ### 🤖 AI Release Summary

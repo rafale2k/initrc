@@ -7,21 +7,20 @@
 # =================================================================
 
 # 0. 環境変数のセットアップ
-REAL_USER="${SUDO_USER:-$USER}"
-USER_HOME=$(eval echo "~$REAL_USER" 2>/dev/null || echo "/home/y")
+REAL_USER="${SUDO_USER:-${USER:-$(id -un)}}"
+USER_HOME=$(getent passwd "$REAL_USER" 2>/dev/null | cut -d: -f6 || echo "$HOME")
+USER_HOME="${USER_HOME:-$HOME}"
 
 DOTPATH="${DOTPATH:-$(cd "$(dirname "$0")/.." && pwd)}"
-if [ ! -f "$DOTPATH/common/.env.local" ] && [ -f "/home/y/dotfiles/common/.env.local" ]; then
-    DOTPATH="/home/y/dotfiles"
-fi
+# shellcheck disable=SC1091
 [ -f "$DOTPATH/common/.env.local" ] && source "$DOTPATH/common/.env.local"
 
-# PATHに ~/.local/bin および /home/y/.local/bin を含める (sudo環境対応)
-export PATH="/home/y/.local/bin:$USER_HOME/.local/bin:$HOME/.local/bin:/usr/local/bin:$PATH"
+# PATHに ~/.local/bin を含める (sudo環境対応)
+export PATH="$USER_HOME/.local/bin:$HOME/.local/bin:/usr/local/bin:$PATH"
 
-# llm のキー設定ディレクトリを引き継ぐ (root時もユーザーyのキーを参照)
-if [ -z "$LLM_USER_PATH" ] && [ -d "/home/y/.config/io.datasette.llm" ]; then
-    export LLM_USER_PATH="/home/y/.config/io.datasette.llm"
+# llm のキー設定ディレクトリを引き継ぐ (root時も実ユーザーのキーを参照)
+if [ -z "${LLM_USER_PATH:-}" ] && [ -d "$USER_HOME/.config/io.datasette.llm" ]; then
+    export LLM_USER_PATH="$USER_HOME/.config/io.datasette.llm"
 fi
 
 _call_llm_model() {

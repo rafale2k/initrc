@@ -35,9 +35,14 @@ def analyze_with_llm(raw_log, llm_path=None):
         cmd.extend(["-o", "thinking_level", "low"])
 
     try:
-        # llm コマンドを実行
+        # llm コマンドを実行 (ハング防止のためタイムアウトを設定)
         result = subprocess.run(
-            cmd, capture_output=True, text=True, encoding="utf-8", check=True
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
+            timeout=15,
         )
         return result.stdout.strip().replace("\n", " ")
     except Exception as e:
@@ -49,8 +54,10 @@ def analyze_logs():
         print("Usage: docker logs <id> 2>&1 | lz")
         return
 
-    # キーワード：これらが含まれる行を「異常」とみなす
-    KEYWORDS = ["error", "failed", "warning", "critical", "404", "500", "denied"]
+    # キーワード：これらが含まれる行を「異常」とみなす (事前コンパイル正規表現で高速判定)
+    keyword_re = re.compile(
+        r"error|failed|warning|critical|404|500|denied", re.IGNORECASE
+    )
 
     counts = Counter()
 
@@ -59,8 +66,7 @@ def analyze_logs():
         if not line_strip:
             continue
 
-        line_lower = line_strip.lower()
-        if any(kw in line_lower for kw in KEYWORDS):
+        if keyword_re.search(line_strip):
             # ログ行をそのままキーにして集計（重複排除はLLM側でもできる）
             counts[line_strip] += 1
 

@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: recursive
-          fetch-depth: 0 # Dockerfile内でのgit操作のために全履歴を取得
+          fetch-depth: 1
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -58,6 +58,8 @@ jobs:
             echo "Checking self_heal script (dcheck function)..." && type dcheck
             echo "Checking LLM Tool..." && llm --version
             echo "Checking Zoxide..." && zoxide --version
+            echo "Checking Modern CLI..." && eza --version && bat --version && fd --version && fzf --version
+            echo "Checking Git & SSH..." && git --version && ssh -V
             exit'
 
       - name: Build and push Docker image

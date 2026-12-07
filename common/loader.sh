@@ -1,21 +1,29 @@
 #!/bin/bash
 # shellcheck disable=SC1090,SC1091,SC2034
 
-# 1. パスの自動確定
+# 1. パスの自動確定 (Zsh ではフォークゼロのパラメータ展開を使用)
 if [ -n "${ZSH_VERSION:-}" ]; then
     # shellcheck disable=SC2296
     _ld_current_script="${(%):-%x}"
+    # shellcheck disable=SC2296
+    DOTPATH="${_ld_current_script:A:h:h}"
 else
     _ld_current_script="${BASH_SOURCE[0]}"
+    _ld_script_dir="$(cd "$(dirname "$_ld_current_script")" && pwd)"
+    DOTPATH="$(cd "$_ld_script_dir/.." && pwd)"
 fi
-
-_ld_script_dir="$(cd "$(dirname "$_ld_current_script")" && pwd)"
-DOTPATH="$(cd "$_ld_script_dir/.." && pwd)"
 export DOTPATH
-# DOTFILES_PATH / DOTFILES_ROOT は DOTPATH に統一。後方互換が必要な場合のみ追加すること。
 
-# 2. PATH の設定 ($HOME/bin を最優先)
-export PATH="$HOME/bin:$HOME/.local/bin:$PATH"
+# 2. PATH の設定 (重複追加を防ぎつつ $HOME/bin を優先)
+case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) PATH="$HOME/.local/bin:$PATH" ;;
+esac
+case ":$PATH:" in
+    *":$HOME/bin:"*) ;;
+    *) PATH="$HOME/bin:$PATH" ;;
+esac
+export PATH
 
 # 3. .env の読み込み
 if [ -f "$DOTPATH/configs/.env" ]; then
@@ -25,11 +33,8 @@ fi
 # 4. 共通設定 (_*.sh) の一括読み込み
 _ld_common_dir="$DOTPATH/common"
 if [ -d "$_ld_common_dir" ]; then
-    # nullglob 相当の処理を POSIX 準拠で書く
     for _ld_f in "$_ld_common_dir"/_*.sh; do
-        # ファイルが実在する場合のみ source
         if [ -f "$_ld_f" ]; then
-            # loader.sh 自体は source しない (念のため)
             case "$_ld_f" in
                 *loader.sh) continue ;;
             esac
@@ -38,41 +43,24 @@ if [ -d "$_ld_common_dir" ]; then
     done
 fi
 
-# Docker の権限エラー (Permission Denied) 回避
-export DOCKER_CONFIG="$HOME/.docker_temp"
+# Docker の権限エラー (Permission Denied) 回避 (既存の環境変数を尊重)
+export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker_temp}"
 [ ! -d "$DOCKER_CONFIG" ] && mkdir -p "$DOCKER_CONFIG"
 
-# OS 判定・環境識別は _env_detector.sh (上の glob ループで source 済み) に一元化
-
-# 自作の self_heal を読み込み
+# 自作の self_heal を読み込み (対話シェル時のみキャッシュ付きチェックを実行)
 if [ -f "$DOTPATH/scripts/self_heal.sh" ]; then
     # shellcheck source=/dev/null
     source "$DOTPATH/scripts/self_heal.sh"
 
-    # バックグラウンドで実行
-    # & は標準的なバックグラウンド実行
-    # { ... } &> /dev/null で出力を完全に消す
-    { dcheck > /dev/null 2>&1 || true ; } &
-
-    # zsh の場合は disown でシェル終了時の道連れを防ぐ
-    if [ -n "${ZSH_VERSION:-}" ]; then
-        disown %1 >/dev/null 2>&1 || true
+    if [[ $- == *i* ]]; then
+        dcheck > /dev/null 2>&1 || true
     fi
 fi
 
-# 5. シェル別の設定
-# reload エイリアス・zoxide 初期化は各シェル固有の設定ファイルに委譲
-# (zsh: zsh/options.zsh, bash: bash/options.sh, ナビゲーション: common/_navigation.sh)
-if [ -n "${ZSH_VERSION:-}" ]; then
-    _ld_zsh_dir="$DOTPATH/zsh"
-    [ -r "$_ld_zsh_dir/hooks.zsh" ]   && source "$_ld_zsh_dir/hooks.zsh"
-    [ -r "$_ld_zsh_dir/options.zsh" ] && source "$_ld_zsh_dir/options.zsh"
-    [ -r "$_ld_zsh_dir/aliases.zsh" ] && source "$_ld_zsh_dir/aliases.zsh"
-    [ -r "$_ld_zsh_dir/_p10k.zsh" ]   && source "$_ld_zsh_dir/_p10k.zsh"
-elif [ -n "${BASH_VERSION:-}" ]; then
-    if [ "${EUID:-}" -eq 0 ]; then
-        export PS1='\[\e[1;37;41m\] ROOT \[\e[0m\] \[\e[01;31m\]@\h\[\e[0m\]:\[\e[01;34m\]\w\[\e[00m\]# '
-    fi
+# 5. シェル固有の最小フォールバック
+# (Zsh の options.zsh / hooks.zsh は zsh/.zshrc から1回のみ読み込む)
+if [ -n "${BASH_VERSION:-}" ] && [ "${EUID:-1}" -eq 0 ]; then
+    export PS1='\[\e[1;37;41m\] ROOT \[\e[0m\] \[\e[01;31m\]@\h\[\e[0m\]:\[\e[01;34m\]\w\[\e[00m\]# '
 fi
 
-unset _ld_f _ld_common_dir _ld_zsh_dir _ld_current_script _ld_script_dir
+unset _ld_f _ld_common_dir _ld_current_script _ld_script_dir

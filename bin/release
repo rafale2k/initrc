@@ -2,17 +2,24 @@
 set -euo pipefail
 
 # 0. 環境変数のセットアップ
+REAL_USER="${SUDO_USER:-${USER:-$(id -un)}}"
+USER_HOME=$(getent passwd "$REAL_USER" 2>/dev/null | cut -d: -f6 || echo "$HOME")
+USER_HOME="${USER_HOME:-$HOME}"
+
 DOTPATH="${DOTPATH:-$(cd "$(dirname "$0")/.." && pwd)}"
+# shellcheck disable=SC1091
 [ -f "$DOTPATH/common/.env.local" ] && source "$DOTPATH/common/.env.local"
-export PATH="/home/y/.local/bin:$HOME/.local/bin:/usr/local/bin:$PATH"
-if [ -z "${LLM_USER_PATH:-}" ] && [ -d "/home/y/.config/io.datasette.llm" ]; then
-    export LLM_USER_PATH="/home/y/.config/io.datasette.llm"
+export PATH="$USER_HOME/.local/bin:$HOME/.local/bin:/usr/local/bin:$PATH"
+if [ -z "${LLM_USER_PATH:-}" ] && [ -d "$USER_HOME/.config/io.datasette.llm" ]; then
+    export LLM_USER_PATH="$USER_HOME/.config/io.datasette.llm"
 fi
+
+trap 'rm -f Update.md' EXIT
 
 # 1. バージョン情報の取得と更新
 CURRENT_VERSION=$(cat VERSION)
 echo "Current version: $CURRENT_VERSION"
-read -p "Enter new version (Press Enter to auto-bump): " NEW_VERSION
+read -r -p "Enter new version (Press Enter to auto-bump): " NEW_VERSION
 
 # 自動インクリメント
 if [ -z "$NEW_VERSION" ]; then
@@ -54,7 +61,7 @@ find . -type f -name "*.sh" \
     -not -path "*/plugins/*" \
     -not -path "*/themes/*" \
     -not -path "*/templates/*" \
-    | xargs shellcheck --severity=error
+    -exec shellcheck --severity=error {} +
 
 _call_llm_model() {
     local model="$1"
@@ -135,7 +142,7 @@ _generate_ai_summary() {
 AI_SUMMARY=$(_generate_ai_summary "$DIFF_DATA" || true)
 
 # 6. CHANGELOG.md 更新
-~/dotfiles/bin/gen-changelog "$VERSION"
+"$DOTPATH/bin/gen-changelog" "$VERSION"
 
 if [ -n "$AI_SUMMARY" ]; then
     TEMP_FILE=$(mktemp)
@@ -155,11 +162,11 @@ START_MARKER="<!-- RELEASE_NOTES_START -->"
 END_MARKER="<!-- RELEASE_NOTES_END -->"
 
 # LATEST_NOTES が空（バージョン行以外に中身がない）場合はスキップ
-if [ -z "$(echo "$LATEST_NOTES" | grep -v '^## \[')" ]; then
+if ! printf '%s\n' "$LATEST_NOTES" | grep -qv '^## \['; then
     echo "⚠️  Skip: No new release notes found. Keeping current README."
 else
     # 画像パスを GitHub の絶対 URL に置換
-    LATEST_NOTES=$(echo "$LATEST_NOTES" | sed "s|\./assets/|https://raw.githubusercontent.com/rafale2k/initrc/main/assets/|g")
+    LATEST_NOTES="${LATEST_NOTES//\.\/assets\//https://raw.githubusercontent.com/rafale2k/initrc/main/assets/}"
 
     if [ -f README.md ] && grep -q "$START_MARKER" README.md; then
         TMP_README=$(mktemp)

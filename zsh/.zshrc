@@ -7,25 +7,30 @@ if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${USER}.zsh" ]]; t
   source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${USER}.zsh"
 fi
 
-export PATH="$HOME/dotfiles/bin:$HOME/dotfiles/scripts:$PATH"
-# 2. パス・基本環境変数定義
-typeset -U path
+# 2. パス・基本環境変数定義 (typeset -U で重複を自動排除)
 export DOTPATH="${DOTPATH:-$HOME/dotfiles}"
-# DOTFILES は DOTPATH に統一
 export ZSH="$HOME/.oh-my-zsh"
 export EDITOR=nano
 export TERM=xterm-256color
 export COLORTERM=truecolor
 
+typeset -U path
 path=(
-  $HOME/bin
-  $HOME/.local/bin
+  "$DOTPATH/bin"
+  "$DOTPATH/scripts"
+  "$HOME/bin"
+  "$HOME/.local/bin"
   /usr/local/bin
   $path
 )
 export PATH
 
-# 3. Oh My Zsh 設定
+# 3. Oh My Zsh 高速化設定 (サブモジュール管理のため自動更新・compaudit を無効化)
+zstyle ':omz:update' mode disabled
+export ZSH_DISABLE_COMPFIX=true
+export ZSH_AUTOSUGGEST_USE_ASYNC=1
+export ZSH_AUTOSUGGEST_MANUAL_REBIND=1
+
 ZSH_THEME="powerlevel10k/powerlevel10k"
 
 plugins=(
@@ -41,8 +46,9 @@ plugins=(
 )
 
 # Oh My Zsh の読み込み
-source $ZSH/oh-my-zsh.sh
+source "$ZSH/oh-my-zsh.sh"
 unalias _ 2>/dev/null
+
 # 4. Powerlevel10k 設定読み込み
 if [[ -f "$DOTPATH/zsh/.p10k.zsh" ]]; then
   source "$DOTPATH/zsh/.p10k.zsh"
@@ -51,33 +57,20 @@ elif [[ -f ~/.p10k.zsh ]]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 5. 各種設定ファイルの読み込み (外部ファイル化)
+# 5. 各種設定ファイルの読み込み (重複ロードを排除し各1回のみ実行)
 # ------------------------------------------------------------------------------
 
-# [Common] 共通設定 (System / Navigation / AI)
-# ※ loader.sh が各ファイルを source する想定
-if [ -f "$DOTPATH/common/loader.sh" ]; then
-  source "$DOTPATH/common/loader.sh"
-fi
+# [Common] 共通設定 (System / Navigation / Git / Docker / AI)
+[[ -r "$DOTPATH/common/loader.sh" ]] && source "$DOTPATH/common/loader.sh"
 
 # [Zsh Specific] Zsh固有設定 (options / hooks)
-# ※ 以前 cat で確認した中身を反映させたファイル群
-[ -f "$DOTPATH/zsh/options.zsh" ] && source "$DOTPATH/zsh/options.zsh"
-[ -f "$DOTPATH/zsh/hooks.zsh" ]   && source "$DOTPATH/zsh/hooks.zsh"
+[[ -r "$DOTPATH/zsh/options.zsh" ]] && source "$DOTPATH/zsh/options.zsh"
+[[ -r "$DOTPATH/zsh/hooks.zsh" ]]   && source "$DOTPATH/zsh/hooks.zsh"
 
 # [Tools] 外部ツール初期化 (fzf 等)
-[ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
+[[ -r ~/.fzf.zsh ]] && source ~/.fzf.zsh
 
-# ------------------------------------------------------------------------------
-# 6. .zshrc 直書きが必要な特殊設定 (もしあれば)
-# ------------------------------------------------------------------------------
-# 基本は options.zsh 側に移したが、
-# plugins 読み込み順の関係でここに残したいものがあれば追記
-# if [[ -o interactive ]]; then
-#     echo "✨ Today's Oracle:"
-#     echo "SREの格言を1つ、日本語で短く出力して。語尾は大阪弁で。" | ginv --no-stream
-# fi
-if [[ -n "$ENV_ICON" ]]; then
-  # 既存の PROMPT の先頭にアイコンとスペースを追加
+# 6. 環境アイコンをプロンプト先頭へ反映
+if [[ -n "${ENV_ICON:-}" ]]; then
   PROMPT="$ENV_ICON $PROMPT"
 fi

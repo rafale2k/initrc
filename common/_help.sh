@@ -4,7 +4,8 @@
 ha() {
     local cmd
     # 自分の dotfiles 関連ファイルから alias と function を抽出
-    cmd=$(grep -rE "^(alias|function|[a-zA-Z0-9_-]+\(\))" ~/dotfiles/common/ ~/dotfiles/zsh/ ~/dotfiles/bash/ \
+    local base="${DOTPATH:-$HOME/dotfiles}"
+    cmd=$(grep -rE "^(alias|function|[a-zA-Z0-9_-]+\(\))" "$base/common/" "$base/zsh/" "$base/bash/" \
         | sed 's/.*:\(alias \+[^=]\+\)=.*/\1/g' \
         | sed 's/.*:\([a-zA-Z0-9_-]\+\)()\( {\|.*\)/\1/g' \
         | grep -vE "^(if|else|then|fi|unalias)" \

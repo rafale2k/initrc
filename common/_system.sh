@@ -49,12 +49,12 @@ _MY_EZA_COLORS="ur=32:gu=32:gr=33:gw=33:tr=38;5;244:sn=35:nb=35:nm=35:da=38;5;24
 # 高機能ツリー表示 (lt)
 lt() {
     local depth=""
-    if [[ "$1" =~ ^[0-9]+$ ]]; then
+    if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
         depth="--level=$1"
         shift
     fi
-    if [ -x "$HOME/bin/eza" ]; then
-        "$HOME/bin/eza" --tree -a --icons --git --ignore-glob=".git" ${depth:+"$depth"} "$@"
+    if command -v eza >/dev/null 2>&1; then
+        command eza --tree -a --icons --git --ignore-glob=".git" ${depth:+"$depth"} "$@"
     else
         command ls -R "$@"
     fi
@@ -172,14 +172,14 @@ alias myip='curl -s https://ifconfig.me'
 alias du10='du -sh * | sort -hr | head -n 10'
 alias mem='ps auxf | sort -nr -k 4 | head -n 10'
 
-# モダンコマンド置換
-command -v fdfind &> /dev/null && alias fd='fdfind'
+# モダンコマンド置換 (PATH上のどこにあっても自動検出)
+command -v fdfind >/dev/null 2>&1 && alias fd='fdfind'
 
-if [ -x "$HOME/bin/eza" ]; then
+if command -v eza >/dev/null 2>&1; then
     export EZA_COLORS="$_MY_EZA_COLORS"
-    alias ls='$HOME/bin/eza --icons --group-directories-first'
-    alias ll='$HOME/bin/eza -alF --icons --git'
-    alias la='$HOME/bin/eza -a --icons --group-directories-first'
+    alias ls='eza --icons --group-directories-first'
+    alias ll='eza -alF --icons --git'
+    alias la='eza -a --icons --group-directories-first'
 else
     unset LS_COLORS
     alias ls='ls --color=auto'
@@ -187,10 +187,9 @@ else
     alias la='ls -a'
 fi
 
-if [ -x "$HOME/bin/bat" ]; then
-    alias cat='$HOME/bin/bat --paging=never --theme="Monokai Extended"'
-    alias bat='$HOME/bin/bat'
-elif command -v batcat &> /dev/null; then
+if command -v bat >/dev/null 2>&1; then
+    alias cat='bat --paging=never --theme="Monokai Extended"'
+elif command -v batcat >/dev/null 2>&1; then
     alias cat='batcat --paging=never'
     alias bat='batcat'
 fi
@@ -235,11 +234,11 @@ copyfile() {
   fi
 }
 
-# 2. 現在の絶対パスをコピー
+# 2. 現在の絶対パスをコピー (Zsh の特殊変数 $path を上書きしないよう変数名を分離)
 copypath() {
-  local path=${1:-$PWD}
-  _smart_copy "$path"
-  echo "📍 Path '$path' copied to clipboard (OSC52 + Native)"
+  local target_path="${1:-$PWD}"
+  _smart_copy "$target_path"
+  echo "📍 Path '$target_path' copied to clipboard (OSC52 + Native)"
 }
 
 # 3. パイプからの入力をコピー

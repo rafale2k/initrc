@@ -1,18 +1,7 @@
 # shellcheck shell=bash
 # --- zsh/hooks.zsh ---
 
-# プロンプトが表示される直前に実行
-_my_precmd_hook() {
-    # SC2154対策: Zsh固有の特殊変数 $functions を Shellcheck に無視させる
-    # shellcheck disable=SC2154
-    if (( $+functions[set_monokai_colors] )); then
-        set_monokai_colors
-    fi
-}
-
-# 既存のフックに追加
 autoload -Uz add-zsh-hook
-add-zsh-hook precmd _my_precmd_hook
 
 # コマンド開始時刻を記録
 _my_preexec_latency() {
@@ -21,7 +10,7 @@ _my_preexec_latency() {
 
 # コマンド終了時に差分を計算
 _my_precmd_latency() {
-    if [ "$timer" ]; then
+    if [[ -n "${timer:-}" ]]; then
         local now=$SECONDS
         local elapsed=$((now - timer))
         if (( elapsed >= 10 )); then
@@ -37,16 +26,13 @@ add-zsh-hook preexec _my_preexec_latency
 add-zsh-hook precmd _my_precmd_latency
 
 # Optimization for zsh-syntax-highlighting path checker
-# We override the function _zsh_highlight_main_highlighter_check_path after it is loaded
-# by completely replacing its definition with an optimized version.
+# We override _zsh_highlight_main_highlighter_check_path once it is loaded,
+# then immediately remove this precmd hook to avoid per-prompt overhead.
 _patch_zsyh_path_checker() {
     # shellcheck disable=SC2154
-    if (( $+functions[_zsh_highlight_main_highlighter_check_path] )) && [[ -z "$_ZSYH_PATH_CHECKER_PATCHED" ]]; then
+    if (( $+functions[_zsh_highlight_main_highlighter_check_path] )) && [[ -z "${_ZSYH_PATH_CHECKER_PATCHED:-}" ]]; then
         export _ZSYH_PATH_CHECKER_PATCHED=1
 
-        # We override the function completely instead of using string replacements on function source
-        # to prevent issues with spacing, escaping, or variable expansion in sed/awk.
-        # We disable ShellCheck for this function because it uses zsh-specific syntax.
         # shellcheck disable=all
         function _zsh_highlight_main_highlighter_check_path() {
             _zsh_highlight_main_highlighter_expand_path "$1"
@@ -87,18 +73,18 @@ _patch_zsyh_path_checker() {
 
             if (( in_command_position )); then
                 if [[ -x $expanded_path ]]; then
-                if (( autocd )); then
-                    if [[ -d $expanded_path ]]; then
-                    REPLY=autodirectory
+                    if (( autocd )); then
+                        if [[ -d $expanded_path ]]; then
+                            REPLY=autodirectory
+                        fi
+                        return 0
+                    elif [[ ! -d $expanded_path ]]; then
+                        return 0
                     fi
-                    return 0
-                elif [[ ! -d $expanded_path ]]; then
-                    return 0
-                fi
                 fi
             else
                 if [[ -L $expanded_path || -e $expanded_path ]]; then
-                return 0
+                    return 0
                 fi
             fi
 
@@ -122,12 +108,9 @@ _patch_zsyh_path_checker() {
             if (( has_end && (len == end_pos) )) && (( ! $#in_alias )) && [[ $WIDGET != zle-line-finish ]]; then
                 local -a tmp
                 if (( in_command_position )); then
-                # We include directories even when autocd is enabled, because those
-                # directories might contain executable files: e.g., BUFFER="/bi" en route
-                # to typing "/bin/sh".
-                tmp=( ${expanded_path}*(N-*,N-/Y1) )
+                    tmp=( ${expanded_path}*(N-*,N-/Y1) )
                 else
-                tmp=( ${expanded_path}*(NY1) )
+                    tmp=( ${expanded_path}*(NY1) )
                 fi
                 (( ${+tmp[1]} )) && REPLY=path_prefix && return 0
             fi
@@ -135,6 +118,8 @@ _patch_zsyh_path_checker() {
             # It's not a path.
             return 1
         }
+
+        add-zsh-hook -d precmd _patch_zsyh_path_checker
     fi
 }
 add-zsh-hook precmd _patch_zsyh_path_checker

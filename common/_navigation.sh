@@ -85,16 +85,30 @@ fcd() {
 }
 
 # --- 4. 外部ツール連携 (zoxide etc) ---
-# zoxide の初期化はここに一元化 (bash/options.sh での二重 init は不要)
-if command -v zoxide > /dev/null; then
+# zoxide init の結果をキャッシュしてシェル起動時の外部プロセス fork を削減
+if _zo_bin=$(command -v zoxide 2>/dev/null); then
     _shell_type="bash"
     if [ -n "${ZSH_VERSION:-}" ]; then
         _shell_type="zsh"
     fi
 
-    eval "$(zoxide init "$_shell_type")"
+    _zo_cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles"
+    _zo_cache="$_zo_cache_dir/zoxide_init.${_shell_type}"
+    if [ ! -r "$_zo_cache" ] || [ "$_zo_bin" -nt "$_zo_cache" ]; then
+        mkdir -p "$_zo_cache_dir"
+        zoxide init "$_shell_type" > "$_zo_cache" 2>/dev/null || rm -f "$_zo_cache"
+    fi
+
+    if [ -r "$_zo_cache" ]; then
+        # shellcheck disable=SC1090
+        source "$_zo_cache"
+    else
+        eval "$(zoxide init "$_shell_type")"
+    fi
+
     alias j='zi'  # j = インタラクティブ検索 (fzf 連携)
     export _ZO_FZF_OPTS="--preview 'eza -T -L 2 --icons --color=always {2..}' --preview-window=right:50%"
 
-    unset _shell_type
+    unset _shell_type _zo_cache_dir _zo_cache
 fi
+unset _zo_bin

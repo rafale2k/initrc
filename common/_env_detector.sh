@@ -1,26 +1,32 @@
 #!/bin/bash
 # ------------------------------------------------------------------------------
-# common/_env_detector.sh: 環境識別 (OS種別 / 実行環境アイコン)
-# loader.sh から source される。install.sh は独自に OS 判定を行う。
+# common/_env_detector.sh: 環境識別 (OS種別 / 実行環境アイコン) - ゼロフォーク高速版
 # ------------------------------------------------------------------------------
 
 # --- 1. OS 種別 / パッケージマネージャー / sudo コマンドの統一判定 ---
-OS_TYPE=$(uname -s)
+case "${OSTYPE:-}" in
+    darwin*) OS_TYPE="Darwin" ;;
+    linux*)  OS_TYPE="Linux" ;;
+    *)       OS_TYPE=$(uname -s) ;;
+esac
 export OS_TYPE
 
 if [ "$OS_TYPE" = "Darwin" ]; then
     OS="mac"
     PM="brew"
     SUDO_CMD=""
-    # Mac: Homebrew の標準パスを追加
-    export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+    # Mac: Homebrew の標準パスを追加 (重複防止)
+    case ":$PATH:" in
+        *":/opt/homebrew/bin:"*) ;;
+        *) export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" ;;
+    esac
 else
-    # Linux 系
+    # Linux 系 (外部 grep を使わず純粋シェルで高速判定)
     if [ -f /etc/debian_version ]; then
         OS="debian"; PM="apt"
     elif [ -f /etc/redhat-release ]; then
         OS="rhel"; PM="dnf"
-    elif grep -qi "alpine" /etc/os-release 2>/dev/null; then
+    elif [ -f /etc/alpine-release ]; then
         OS="alpine"; PM="apk"
     else
         OS="linux"; PM="unknown"
@@ -34,15 +40,36 @@ fi
 
 export OS PM SUDO_CMD
 
-# --- 2. 実行環境アイコン ---
+# --- 2. 実行環境アイコン (外部コマンド fork なし) ---
 get_env_icon() {
     if [ -f /.dockerenv ]; then
         echo "🐳" # Docker コンテナ
-    elif grep -q "microsoft" /proc/version 2>/dev/null; then
-        echo "🪟" # WSL
-    elif [ -d /proc/device-tree/model ] && grep -q "Raspberry Pi" /proc/device-tree/model 2>/dev/null; then
-        echo "🍓" # Raspberry Pi
-    elif [[ "${HOSTNAME:-}" == *"cloud"* ]]; then
+        return
+    fi
+
+    if [ -r /proc/version ]; then
+        local _proc_ver
+        read -r _proc_ver < /proc/version 2>/dev/null || true
+        case "$_proc_ver" in
+            *[Mm]icrosoft*|*WSL*)
+                echo "🪟" # WSL
+                return
+                ;;
+        esac
+    fi
+
+    if [ -r /proc/device-tree/model ]; then
+        local _dt_model
+        read -r _dt_model < /proc/device-tree/model 2>/dev/null || true
+        case "$_dt_model" in
+            *"Raspberry Pi"*)
+                echo "🍓" # Raspberry Pi
+                return
+                ;;
+        esac
+    fi
+
+    if [[ "${HOSTNAME:-}" == *"cloud"* ]]; then
         echo "☁️" # クラウド系ホスト
     else
         echo "🏠" # ローカル物理マシン

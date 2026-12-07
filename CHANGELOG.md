@@ -1,3 +1,10 @@
+## [v2.7.0] - 2026-12-08
+- refactor: optimize shell startup, slim repository, and upgrade Docker/CI to Alpine 3.25 (2357e03)
+- chore: regenerate OGP image [skip ci] (3900d74)
+- chore: release v2.6.7 (ccf28dd)
+- chore(submodule): bump oh-my-zsh (8e3f06b)
+- chore(submodule): bump the submodules group with 2 updates (a64b0a3)
+
 ## [v2.6.7] - 2026-12-04
 - chore(submodule): bump the submodules group with 2 updates (a64b0a3)
 - chore(submodule): bump the submodules group with 2 updates (b3d9e2a)

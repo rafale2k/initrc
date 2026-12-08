@@ -1,3 +1,10 @@
+## [v2.7.1] - 2026-12-08
+- fix(lint): resolve ShellCheck v0.12.0 warnings (SC2336, SC2337) (d9e1edc)
+- chore: regenerate OGP image [skip ci] (0d3deee)
+- chore: release v2.7.0 (18fb1e7)
+- refactor: optimize shell startup, slim repository, and upgrade Docker/CI to Alpine 3.25 (2357e03)
+- chore: regenerate OGP image [skip ci] (3900d74)
+
 ## [v2.7.0] - 2026-12-08
 - refactor: optimize shell startup, slim repository, and upgrade Docker/CI to Alpine 3.25 (2357e03)
 - chore: regenerate OGP image [skip ci] (3900d74)

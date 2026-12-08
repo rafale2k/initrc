@@ -1,6 +1,6 @@
 # 🚀 initrc - The Autonomous SRE Framework
 
-![Version](https://img.shields.io/badge/version-v2.7.0-blue)
+![Version](https://img.shields.io/badge/version-v2.7.1-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![OS Support](https://img.shields.io/badge/os-macOS%20%7C%20Ubuntu%20%7C%20Debian%20%7C%20Fedora%20%7C%20AlmaLinux-orange)
 ![Linux CI](https://github.com/rafale2k/initrc/actions/workflows/linux-distros.yml/badge.svg)
@@ -268,12 +268,12 @@ ha            # コマンド一覧を fzf で検索して即実行
 ## 🚀 Latest Updates
 <!-- RELEASE_NOTES_START -->
 
-## [v2.7.0] - 2026-12-08
+## [v2.7.1] - 2026-12-08
+- fix(lint): resolve ShellCheck v0.12.0 warnings (SC2336, SC2337) (d9e1edc)
+- chore: regenerate OGP image [skip ci] (0d3deee)
+- chore: release v2.7.0 (18fb1e7)
 - refactor: optimize shell startup, slim repository, and upgrade Docker/CI to Alpine 3.25 (2357e03)
 - chore: regenerate OGP image [skip ci] (3900d74)
-- chore: release v2.6.7 (ccf28dd)
-- chore(submodule): bump oh-my-zsh (8e3f06b)
-- chore(submodule): bump the submodules group with 2 updates (a64b0a3)
 
 <!-- RELEASE_NOTES_END -->
 

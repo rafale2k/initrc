@@ -162,7 +162,7 @@ START_MARKER="<!-- RELEASE_NOTES_START -->"
 END_MARKER="<!-- RELEASE_NOTES_END -->"
 
 # LATEST_NOTES が空（バージョン行以外に中身がない）場合はスキップ
-if ! printf '%s\n' "$LATEST_NOTES" | grep -qv '^## \['; then
+if ! grep -qv '^## \[' <<< "$LATEST_NOTES"; then
     echo "⚠️  Skip: No new release notes found. Keeping current README."
 else
     # 画像パスを GitHub の絶対 URL に置換

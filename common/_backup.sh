@@ -35,7 +35,7 @@ bu() {
             local filename; filename=$(basename "$target")
             local backup_path="$backup_dir/${filename}_${timestamp}.bak"
 
-            cp -r "$target" "$backup_path"
+            cp -R "$target" "$backup_path"
             echo "✅ Backup created: $backup_path"
             find "$backup_dir" -name "*.bak" -type f -mtime +30 -delete 2>/dev/null
             ;;
@@ -70,7 +70,7 @@ bu() {
                 echo -n "⚠️ Restore $target from $latest? (y/n): "
                 read -r answer
                 if [[ "$answer" =~ ^[Yy]$ ]]; then
-                    cp -r "$latest" "$target"
+                    cp -R "$latest" "$target"
                     echo "✅ Restored $target"
                 else
                     echo "Cancelled."

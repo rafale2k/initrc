@@ -89,11 +89,22 @@ jobs:
             mv "/tmp/shellcheck-${SC_VER}/shellcheck" /usr/local/bin/
             rm -rf "/tmp/${SC_TAR}" "/tmp/${SC_TAR}.sha512sum" "/tmp/shellcheck-${SC_VER}"
           fi
-          shellcheck \
+          shellcheck_rc=0
+          sc_out=$(mktemp)
+          shellcheck -f gcc \
             install.sh uninstall.sh \
             scripts/*.sh common/*.sh bash/*.sh \
             bin/aic bin/ask bin/gen-changelog bin/ginv bin/monokai-palette.sh bin/release bin/wtf \
-            tests/test_self_heal.sh
+            tests/test_self_heal.sh > "$sc_out" || shellcheck_rc=$?
+          if [ "$shellcheck_rc" -ne 0 ]; then
+            cat "$sc_out"
+            while IFS=: read -r sc_file sc_line sc_col sc_rest; do
+              [ -n "$sc_file" ] && echo "::error file=${sc_file},line=${sc_line},col=${sc_col}::${sc_rest# }"
+            done < "$sc_out"
+            rm -f "$sc_out"
+            exit "$shellcheck_rc"
+          fi
+          rm -f "$sc_out"
 
       - name: 🧪 Run Tests
         run: |
@@ -147,19 +158,27 @@ jobs:
         shell: bash
         run: bash scripts/verify_tools.sh
 
-      - name: 🧪 Run Tests (macOS)
+      - name: 🧪 Run self_heal test (macOS)
         shell: bash
+        timeout-minutes: 2
         run: |
-          if [ -f tests/test_self_heal.sh ]; then
-            chmod +x tests/test_self_heal.sh
-            ./tests/test_self_heal.sh
-          fi
-          if command -v python3 >/dev/null 2>&1; then
-            python3 -m unittest discover -s tests -v
-          fi
+          chmod +x tests/test_self_heal.sh
+          ./tests/test_self_heal.sh
+
+      - name: 🐍 Run Python tests (macOS)
+        shell: bash
+        timeout-minutes: 2
+        run: python3 -m unittest discover -s tests -v
+
+      - name: 📦 Install bats-core (macOS)
+        shell: bash
+        timeout-minutes: 3
+        run: |
           if ! command -v bats >/dev/null 2>&1 && command -v brew >/dev/null 2>&1; then
-            brew install bats-core || true
+            brew install bats-core
           fi
-          if command -v bats >/dev/null 2>&1; then
-            bats tests/*.bats
-          fi
+
+      - name: 🦇 Run bats tests (macOS)
+        shell: bash
+        timeout-minutes: 3
+        run: bats tests/*.bats

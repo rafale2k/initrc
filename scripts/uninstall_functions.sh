@@ -25,6 +25,7 @@ remove_initrc_loader() {
             _filter_file_lines "$f" "common/loader.sh"
             _filter_file_lines "$f" ".bashrc_rafale"
             _filter_file_lines "$f" "export DOTPATH="
+            # shellcheck disable=SC2016
             _filter_file_lines "$f" 'export PATH="$HOME/bin:$PATH"'
 
             # Narrow Powerlevel10k lines (avoid deleting unrelated lines containing 'p10k')

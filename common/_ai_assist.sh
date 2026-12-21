@@ -49,6 +49,7 @@ _is_safe_command() {
         return 1 # 危険
     fi
     # rm の再帰+強制フラグのさまざまな表記 (-rf, -fr, -r -f, --recursive --force) を検知
+    # shellcheck disable=SC2016
     if printf '%s\n' "$normalized" | grep -qE '(^|[;&|][[:space:]]*)(sudo[[:space:]]+)?rm[[:space:]]+(-[a-zA-Z]*[rR][a-zA-Z]*f[a-zA-Z]*|-[a-zA-Z]*f[a-zA-Z]*[rR][a-zA-Z]*|-[rR][[:space:]]+-f|-f[[:space:]]+-[rR]|--recursive[[:space:]]+--force|--force[[:space:]]+--recursive)[[:space:]]+(/\*?|/[^[:space:];&|]+|~(/[^[:space:];&|]*)?|\$HOME(/[^[:space:];&|]*)?|\$\{HOME\}(/[^[:space:];&|]*)?)([[:space:]]|$|[;&|])'; then
         return 1
     fi

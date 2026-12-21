@@ -71,9 +71,11 @@ fi
 setup_root_loader "$HOME"
 
 echo "⚙️  Verifying PATH in .zshrc..."
+# shellcheck disable=SC2016
 if [ -f "$HOME/.zshrc" ] && ! grep -qF 'export PATH="$HOME/bin:$PATH"' "$HOME/.zshrc"; then
     _tmp_zshrc=$(mktemp)
     {
+        # shellcheck disable=SC2016
         printf 'export PATH="$HOME/bin:$PATH"\n'
         cat "$HOME/.zshrc"
     } > "$_tmp_zshrc" && mv "$_tmp_zshrc" "$HOME/.zshrc"

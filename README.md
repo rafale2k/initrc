@@ -1,6 +1,6 @@
 # 🚀 initrc - The Autonomous SRE Framework
 
-![Version](https://img.shields.io/badge/version-v2.7.1-blue)
+![Version](https://img.shields.io/badge/version-v2.8.1-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![OS Support](https://img.shields.io/badge/os-macOS%20%7C%20Ubuntu%20%7C%20Debian%20%7C%20Fedora%20%7C%20AlmaLinux-orange)
 ![Linux CI](https://github.com/rafale2k/initrc/actions/workflows/linux-distros.yml/badge.svg)
@@ -268,12 +268,20 @@ ha            # コマンド一覧を fzf で検索して即実行
 ## 🚀 Latest Updates
 <!-- RELEASE_NOTES_START -->
 
-## [v2.7.1] - 2026-12-08
-- fix(lint): resolve ShellCheck v0.12.0 warnings (SC2336, SC2337) (d9e1edc)
-- chore: regenerate OGP image [skip ci] (0d3deee)
-- chore: release v2.7.0 (18fb1e7)
-- refactor: optimize shell startup, slim repository, and upgrade Docker/CI to Alpine 3.25 (2357e03)
-- chore: regenerate OGP image [skip ci] (3900d74)
+## [v2.8.1] - 2026-12-21
+
+> ### 🤖 AI Release Summary
+> 🔥 **技術的負債を一網打尽！** P0〜P3の監査指摘を scripts・CI・設定ファイル横断で徹底改修し、システムの堅牢性と信頼性を極限まで高めました！
+🛡️ **ShellCheck完全制覇＆macOS互換性強化！** 潜在的バグを徹底的に排除し、クロスプラットフォームでの予測可能性と安定稼働をガチッと担保しました！
+🚀 **CIパイプラインの観測性とテスト精度が爆上がり！** タイムアウト制御や詳細診断を追加し、一切の妥協を許さない盤石な継続的デリバリー環境へと進化させました！
+
+---
+- fix(llm): append fallback bin dirs to preserve caller PATH precedence (53aa510)
+- fix(macos,tests): handle missing timeout/globstar on macOS and isolate PATH in aic.bats (37c13ad)
+- test(ci): hide host fzf in missing-fzf test and add bats diagnostics (d307b3e)
+- fix(lint): resolve remaining ShellCheck SC2016/SC2154 findings (d3e0e30)
+- ci: emit ShellCheck annotations and split macOS test steps (4c4529e)
+- ... and 8 more changes.
 
 <!-- RELEASE_NOTES_END -->
 

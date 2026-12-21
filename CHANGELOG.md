@@ -1,3 +1,33 @@
+## [v2.8.1] - 2026-12-21
+
+> ### 🤖 AI Release Summary
+> 🔥 **技術的負債を一網打尽！** P0〜P3の監査指摘を scripts・CI・設定ファイル横断で徹底改修し、システムの堅牢性と信頼性を極限まで高めました！
+🛡️ **ShellCheck完全制覇＆macOS互換性強化！** 潜在的バグを徹底的に排除し、クロスプラットフォームでの予測可能性と安定稼働をガチッと担保しました！
+🚀 **CIパイプラインの観測性とテスト精度が爆上がり！** タイムアウト制御や詳細診断を追加し、一切の妥協を許さない盤石な継続的デリバリー環境へと進化させました！
+
+---
+- fix(llm): append fallback bin dirs to preserve caller PATH precedence (53aa510)
+- fix(macos,tests): handle missing timeout/globstar on macOS and isolate PATH in aic.bats (37c13ad)
+- test(ci): hide host fzf in missing-fzf test and add bats diagnostics (d307b3e)
+- fix(lint): resolve remaining ShellCheck SC2016/SC2154 findings (d3e0e30)
+- ci: emit ShellCheck annotations and split macOS test steps (4c4529e)
+- ... and 8 more changes.
+
+## [v2.8.0] - 2026-12-21
+
+> ### 🤖 AI Release Summary
+> 🔥 **全方位のP0-P3監査脆弱性を徹底撲滅し、スクリプトとCIパイプラインの信頼性を極限まで高めました！**
+🛡️ **ShellCheck警告の完全撃破とmacOS環境の非互換性解消により、マルチプラットフォームでの堅牢な可搬性を確立！**
+⚡ **テスト環境の徹底的な隔離と診断機能の強化を断行し、微塵のフレイキーさも許さない無敵のデプロイ基盤を構築完了！**
+
+---
+- fix(llm): append fallback bin dirs to preserve caller PATH precedence (53aa510)
+- fix(macos,tests): handle missing timeout/globstar on macOS and isolate PATH in aic.bats (37c13ad)
+- test(ci): hide host fzf in missing-fzf test and add bats diagnostics (d307b3e)
+- fix(lint): resolve remaining ShellCheck SC2016/SC2154 findings (d3e0e30)
+- ci: emit ShellCheck annotations and split macOS test steps (4c4529e)
+- ... and 8 more changes.
+
 ## [v2.7.1] - 2026-12-08
 - fix(lint): resolve ShellCheck v0.12.0 warnings (SC2336, SC2337) (d9e1edc)
 - chore: regenerate OGP image [skip ci] (0d3deee)

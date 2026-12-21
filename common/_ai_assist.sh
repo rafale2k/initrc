@@ -4,14 +4,28 @@
 
 # [本番級設定] 使用するモデルを一括管理 (他モデル利用時は環境変数で上書き可能)
 export AI_ASSIST_MODEL="${AI_ASSIST_MODEL:-gemini-3.8-flash}"
-export AI_ASSIST_OPTIONS="${AI_ASSIST_OPTIONS:--o thinking_level low}"
+
+# 共通 LLM ヘルパーの読み込み (スタンドアロン source 時も動作するよう存在確認)
+if [ -n "${DOTPATH:-}" ] && [ -r "$DOTPATH/scripts/lib_llm.sh" ]; then
+    # shellcheck source=scripts/lib_llm.sh
+    source "$DOTPATH/scripts/lib_llm.sh"
+fi
 
 # --- 内部ユーティリティ ---
 
 # llm 呼び出しヘルパー (モデルとオプションを一括適用)
 _call_llm() {
-    # shellcheck disable=SC2086
-    llm -m "$AI_ASSIST_MODEL" $AI_ASSIST_OPTIONS "$@"
+    local -a opts=()
+    if [ -n "${AI_ASSIST_OPTIONS:-}" ]; then
+        # shellcheck disable=SC2206
+        opts=($AI_ASSIST_OPTIONS)
+    elif declare -F initrc_get_model_opts >/dev/null 2>&1; then
+        initrc_get_model_opts "$AI_ASSIST_MODEL"
+        opts=("${INITRC_MODEL_OPTS[@]}")
+    elif [[ "$AI_ASSIST_MODEL" =~ gemini-3\.[0-9]-flash ]]; then
+        opts=(-o thinking_level low)
+    fi
+    llm -m "$AI_ASSIST_MODEL" "${opts[@]}" "$@"
 }
 
 # 実行中のコンテナを fzf で選ぶ
@@ -27,11 +41,14 @@ _select_container() {
 # 生成されたコマンドの安全性をチェック
 _is_safe_command() {
     local cmd="$1"
-    # 破壊的なコマンドのパターンを検知
-    if echo "$cmd" | grep -qE "rm -rf /|mkfs|dd if=/dev/zero|:(){:|:&};:"; then
+    # 破壊的なコマンドのパターンを検知 (sudo 前置・分割フラグ・ワイルドカードも対象)
+    local normalized
+    normalized=$(printf '%s' "$cmd" | tr -s '[:space:]' ' ')
+    if printf '%s\n' "$normalized" | grep -qE "(^|[;&|][[:space:]]*)(sudo[[:space:]]+)?(mkfs(\.[a-z0-9]+)?|dd[[:space:]]+.*if=/dev/zero|chmod[[:space:]]+-R[[:space:]]+777[[:space:]]+/)|:\(\)\{:\|:&\};:"; then
         return 1 # 危険
     fi
-    if [[ "$cmd" =~ rm[[:space:]]+-rf[[:space:]]+(/|\$HOME|/[a-zA-Z0-9]+[[:space:]]*$) ]]; then
+    # rm の再帰+強制フラグのさまざまな表記 (-rf, -fr, -r -f, --recursive --force) を検知
+    if printf '%s\n' "$normalized" | grep -qE '(^|[;&|][[:space:]]*)(sudo[[:space:]]+)?rm[[:space:]]+(-[a-zA-Z]*[rR][a-zA-Z]*f[a-zA-Z]*|-[a-zA-Z]*f[a-zA-Z]*[rR][a-zA-Z]*|-[rR][[:space:]]+-f|-f[[:space:]]+-[rR]|--recursive[[:space:]]+--force|--force[[:space:]]+--recursive)[[:space:]]+(/\*?|/[^[:space:];&|]+|~(/[^[:space:];&|]*)?|\$HOME(/[^[:space:];&|]*)?|\$\{HOME\}(/[^[:space:];&|]*)?)([[:space:]]|$|[;&|])'; then
         return 1
     fi
     return 0
@@ -65,7 +82,13 @@ _execute_ai_cmd() {
     printf "\n👉 AI suggests: \033[1;32m%s\033[0m\n\n" "$cmd"
     echo "Press Enter to execute, or edit the command before running."
     local edited_cmd
-    read -r -e -i "$cmd" -p "🚀 " edited_cmd < /dev/tty
+    if [ -n "${ZSH_VERSION:-}" ]; then
+        edited_cmd="$cmd"
+        # shellcheck disable=SC2229
+        vared -p "🚀 " edited_cmd < /dev/tty
+    else
+        read -r -e -i "$cmd" -p "🚀 " edited_cmd < /dev/tty
+    fi
     if [[ -n "$edited_cmd" ]]; then
         bash -c "$edited_cmd"
     else
@@ -93,7 +116,7 @@ ask() {
     local system_prompt
     system_prompt="You are a pragmatic Shell Expert. Output ONLY the executable shell command for $(uname). No markdown, no explanation, no code blocks."
 
-    echo "🤖 Thinking (Gemini 3.8 Flash)..."
+    echo "🤖 Thinking (${AI_ASSIST_MODEL})..."
 
     local raw_cmd
     raw_cmd=$(_call_llm -s "$system_prompt" "$query") || return 1
@@ -110,15 +133,16 @@ dask() {
     local query="$*"
     [[ -z "$query" ]] && { echo "🤔 Usage: dask 'Docker task'"; return 1; }
 
-    echo "🐳 Analyzing Docker context (Gemini 3.8 Flash)..."
-    local context="[Context]\n"
-    [[ -f "docker-compose.yml" ]] && context+="Compose File (head):\n$(head -n 50 docker-compose.yml)\n\n"
-    context+="Container Status:\n$(docker ps --format '{{.Names}} ({{.Status}})')\n"
-    context+="Recent Logs excerpt:\n$(docker compose logs --tail 15 2>/dev/null)\n"
+    echo "🐳 Analyzing Docker context (${AI_ASSIST_MODEL})..."
+    local nl=$'\n'
+    local context="[Context]${nl}"
+    [[ -f "docker-compose.yml" ]] && context+="Compose File (head):${nl}$(head -n 50 docker-compose.yml)${nl}${nl}"
+    context+="Container Status:${nl}$(docker ps --format '{{.Names}} ({{.Status}})')${nl}"
+    context+="Recent Logs excerpt:${nl}$(docker compose logs --tail 15 2>/dev/null)${nl}"
 
     local system_prompt="You are a Docker expert. 1. Brief explanation (1 line). 2. Command in new line. No markdown."
     local response
-    response=$(echo -e "$context" | _call_llm -s "$system_prompt" "$query")
+    response=$(printf '%s\n' "$context" | _call_llm -s "$system_prompt" "$query")
     _parse_and_execute_ai_response "$response"
 }
 
@@ -128,17 +152,18 @@ kask() {
     local query="$*"
     [[ -z "$query" ]] && { echo "🤔 Usage: kask 'K8s task'"; return 1; }
 
-    echo "☸️  Gathering Cluster Context (Gemini 3.8 Flash)..."
+    echo "☸️  Gathering Cluster Context (${AI_ASSIST_MODEL})..."
     local ns
     ns=$(kubectl config view --minify --output 'jsonpath={..namespace}' 2>/dev/null || echo "default")
 
-    local context="[K8s Context]\nNamespace: $ns\n"
-    context+="Events (Errors):\n$(kubectl get events --sort-by='.lastTimestamp' | grep -iE "error|fail|warn" | tail -n 5)\n"
-    context+="Pod Status:\n$(kubectl get pods --field-selector status.phase!=Running)\n"
+    local nl=$'\n'
+    local context="[K8s Context]${nl}Namespace: $ns${nl}"
+    context+="Events (Errors):${nl}$(kubectl get events --sort-by='.lastTimestamp' | grep -iE "error|fail|warn" | tail -n 5)${nl}"
+    context+="Pod Status:${nl}$(kubectl get pods --field-selector status.phase!=Running)${nl}"
 
     local system_prompt="You are a Kubernetes/SRE expert. 1. Brief explanation. 2. Command in new line. No markdown."
     local response
-    response=$(echo -e "$context" | _call_llm -s "$system_prompt" "$query")
+    response=$(printf '%s\n' "$context" | _call_llm -s "$system_prompt" "$query")
     _parse_and_execute_ai_response "$response"
 }
 
@@ -146,15 +171,23 @@ kask() {
 wtf() {
     local context="$*"
     if [[ -z "$context" ]]; then
-        context=$(clipcopy --paste 2>/dev/null || pbpaste 2>/dev/null)
+        if command -v clippaste >/dev/null 2>&1; then
+            context=$(clippaste 2>/dev/null || true)
+        elif command -v pbpaste >/dev/null 2>&1; then
+            context=$(pbpaste 2>/dev/null || true)
+        elif [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-paste >/dev/null 2>&1; then
+            context=$(wl-paste 2>/dev/null || true)
+        elif [ -n "${DISPLAY:-}" ] && command -v xclip >/dev/null 2>&1; then
+            context=$(xclip -o -selection clipboard 2>/dev/null || true)
+        fi
         [[ -z "$context" ]] && context="Last command context: $(fc -ln -1)"
     fi
 
-    echo "🔍 Analyzing error (Gemini 3.8 Flash)..."
+    echo "🔍 Analyzing error (${AI_ASSIST_MODEL})..."
     local system_prompt="You are a senior DevOps engineer. Analyze this error and provide a concise fix in markdown."
     echo -e "--- 🤖 Error Analysis ---\n"
     # SC2015 対策: パイプ先を専用の関数へ
-    echo "$context" | _call_llm -s "$system_prompt" | _display_output
+    printf '%s\n' "$context" | _call_llm -s "$system_prompt" | _display_output
     echo -e "\n--------------------------"
 }
 
@@ -178,9 +211,9 @@ dinv() {
     [[ -z "$content" ]] && { echo "❌ File not found or empty."; return 1; }
 
     local system_prompt="You are a Senior SRE. Analyze the provided file content based on the query."
-    echo -e "🤖 Analyzing with Gemini 3.8 Flash...\n"
+    printf '🤖 Analyzing with %s...\n\n' "$AI_ASSIST_MODEL"
     # SC2015 対策
-    echo -e "[File: $file_path]\n$content" | _call_llm -s "$system_prompt" "$query" | _display_output
+    printf '[File: %s]\n%s\n' "$file_path" "$content" | _call_llm -s "$system_prompt" "$query" | _display_output
 }
 
 alias lz='"$DOTPATH"/scripts/log_wizard.py'

@@ -1,20 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 
-# 0. 環境変数のセットアップ
-REAL_USER="${SUDO_USER:-${USER:-$(id -un)}}"
-USER_HOME=$(getent passwd "$REAL_USER" 2>/dev/null | cut -d: -f6 || echo "$HOME")
-USER_HOME="${USER_HOME:-$HOME}"
-
 DOTPATH="${DOTPATH:-$(cd "$(dirname "$0")/.." && pwd)}"
-# shellcheck disable=SC1091
-[ -f "$DOTPATH/common/.env.local" ] && source "$DOTPATH/common/.env.local"
-export PATH="$USER_HOME/.local/bin:$HOME/.local/bin:/usr/local/bin:$PATH"
-if [ -z "${LLM_USER_PATH:-}" ] && [ -d "$USER_HOME/.config/io.datasette.llm" ]; then
-    export LLM_USER_PATH="$USER_HOME/.config/io.datasette.llm"
-fi
-
-trap 'rm -f Update.md' EXIT
+# shellcheck source=scripts/lib_llm.sh
+source "$DOTPATH/scripts/lib_llm.sh"
+initrc_setup_llm_env
 
 # 1. バージョン情報の取得と更新
 CURRENT_VERSION=$(cat VERSION)
@@ -35,110 +25,36 @@ echo "🚀 Preparing Release $VERSION..."
 
 # 2. ファイルの更新
 echo "$DOCK_VER" > VERSION
-# READMEのバッジを更新（正規表現をルーズにして確実に置換）
-sed -i "s/version-.*-blue/version-v${DOCK_VER}-blue/g" README.md
+# READMEのバッジを更新（GNU/BSD 両対応）
+TMP_BADGE=$(mktemp)
+sed "s/version-.*-blue/version-v${DOCK_VER}-blue/g" README.md > "$TMP_BADGE" && mv "$TMP_BADGE" README.md
 
 # 3. 前回のタグからの差分を最新10件に絞って取得
-PREV_TAG=$(git describe --tags --abbrev=0 2>/dev/null)
+PREV_TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
 
 GIT_RANGE=()
 if [ -n "$PREV_TAG" ]; then
     GIT_RANGE=("${PREV_TAG}..HEAD")
 fi
 
-CHANGELOG=$(git log "${GIT_RANGE[@]}" --oneline -n 10)
 DIFF_DATA=$(git log "${GIT_RANGE[@]}" --oneline --stat -n 10)
 
-# Gemini用の作業ファイル作成
-echo "Current Changes:" > Update.md
-echo "$CHANGELOG" >> Update.md
-
-# 4. Lint Check
+# 4. Lint Check (拡張子なしの bin/* スクリプトも含め CI と一致させる)
 echo "🔍 Running lint..."
-find . -type f -name "*.sh" \
-    -not -path "*/.git/*" \
-    -not -path "*/oh-my-zsh/*" \
-    -not -path "*/plugins/*" \
-    -not -path "*/themes/*" \
-    -not -path "*/templates/*" \
-    -exec shellcheck --severity=error {} +
+shellcheck --severity=error \
+    install.sh uninstall.sh \
+    scripts/*.sh common/*.sh bash/*.sh \
+    bin/aic bin/ask bin/gen-changelog bin/ginv bin/monokai-palette.sh bin/release bin/wtf
 
-_call_llm_model() {
-    local model="$1"
-    local system_prompt="$2"
-    local input_data="$3"
-    local timeout_sec="${4:-15}"
-
-    local -a opts=()
-    if [[ "$model" =~ gemini-3\.[0-9]-flash ]]; then
-        opts=(-o thinking_level low)
-    fi
-
-    local err_file
-    err_file=$(mktemp)
-    local output
-    if output=$(echo -e "$input_data" | timeout "${timeout_sec}s" llm prompt -m "$model" "${opts[@]}" -s "$system_prompt" 2>"$err_file") && [[ -n "$output" ]]; then
-        echo "$output"
-        rm -f "$err_file"
-        return 0
-    else
-        local ret=$?
-        local err_msg
-        err_msg=$(cat "$err_file" 2>/dev/null || true)
-        rm -f "$err_file"
-        if [[ $ret -eq 124 ]]; then
-            echo "Request timed out after ${timeout_sec}s" >&2
-        elif [[ -n "$err_msg" ]]; then
-            echo "$err_msg" | tail -n 2 >&2
-        fi
-        return 1
-    fi
-}
-
+# 5. AI Summary
 _generate_ai_summary() {
     local input_data="$1"
     local system_prompt="SREとして、今回の変更を3行で情熱的に日本語で要約して。各行に絵文字を付けて。"
-
     local primary_model="${AI_ASSIST_MODEL:-gemini-3.8-flash}"
-    local fallback_model="${AI_FALLBACK_MODEL:-gemini-2.5-flash}"
-
-    # プライマリモデルで試行
     echo "🤖 Generating AI summary ($primary_model)..." >&2
-    local err_file out_file
-    err_file=$(mktemp)
-    out_file=$(mktemp)
-
-    if _call_llm_model "$primary_model" "$system_prompt" "$input_data" 12 >"$out_file" 2>"$err_file" && [[ -s "$out_file" ]]; then
-        cat "$out_file"
-        rm -f "$out_file" "$err_file"
-        return 0
-    fi
-
-    local err_msg
-    err_msg=$(cat "$err_file" 2>/dev/null || true)
-    rm -f "$out_file" "$err_file"
-
-    # プライマリ失敗時: フォールバックモデルで再試行
-    echo "⚠️  $primary_model unavailable (${err_msg:-busy/timeout})." >&2
-    echo "🔄 Falling back to $fallback_model..." >&2
-
-    err_file=$(mktemp)
-    out_file=$(mktemp)
-
-    if _call_llm_model "$fallback_model" "$system_prompt" "$input_data" 15 >"$out_file" 2>"$err_file" && [[ -s "$out_file" ]]; then
-        cat "$out_file"
-        rm -f "$out_file" "$err_file"
-        return 0
-    fi
-
-    err_msg=$(cat "$err_file" 2>/dev/null || true)
-    rm -f "$out_file" "$err_file"
-
-    echo "⚠️  All AI models failed (${err_msg:-unknown error}). Proceeding without AI summary." >&2
-    return 1
+    initrc_call_llm_with_fallback "$system_prompt" "$input_data" 12 15
 }
 
-# 5. AI Summary
 AI_SUMMARY=$(_generate_ai_summary "$DIFF_DATA" || true)
 
 # 6. CHANGELOG.md 更新
@@ -146,10 +62,16 @@ AI_SUMMARY=$(_generate_ai_summary "$DIFF_DATA" || true)
 
 if [ -n "$AI_SUMMARY" ]; then
     TEMP_FILE=$(mktemp)
-    # 修正ポイント：awk内の改行とクォートを安全な形式に変更
-    awk -v summary="> ### 🤖 AI Release Summary\n> $AI_SUMMARY\n\n---" '
+    SUMMARY_BLOCK=$(printf '> ### 🤖 AI Release Summary\n> %s\n\n---' "$AI_SUMMARY")
+    INITRC_SUMMARY="$SUMMARY_BLOCK" awk '
     BEGIN { done = 0 }
-    /## \[/ && done == 0 { print; print "\n" summary; done = 1; next }
+    /^## \[/ && done == 0 {
+        print
+        print ""
+        print ENVIRON["INITRC_SUMMARY"]
+        done = 1
+        next
+    }
     { print }' CHANGELOG.md > "$TEMP_FILE" && mv "$TEMP_FILE" CHANGELOG.md
 fi
 
@@ -157,7 +79,6 @@ fi
 echo "🐳 Syncing to README.md..."
 LATEST_NOTES=$(awk '/^## \[/ { count++; if (count > 1) exit; } { if (count == 1) print }' CHANGELOG.md)
 
-# マーカーの定義（一文字ずつ打ち込んだ通り）
 START_MARKER="<!-- RELEASE_NOTES_START -->"
 END_MARKER="<!-- RELEASE_NOTES_END -->"
 
@@ -168,11 +89,13 @@ else
     # 画像パスを GitHub の絶対 URL に置換
     LATEST_NOTES="${LATEST_NOTES//\.\/assets\//https://raw.githubusercontent.com/rafale2k/initrc/main/assets/}"
 
-    if [ -f README.md ] && grep -q "$START_MARKER" README.md; then
+    if [ -f README.md ] && grep -qF "$START_MARKER" README.md; then
         TMP_README=$(mktemp)
-        sed -n "1,/$START_MARKER/p" README.md > "$TMP_README"
-        echo -e "\n$LATEST_NOTES\n" >> "$TMP_README"
-        sed -n "/$END_MARKER/,\$p" README.md >> "$TMP_README"
+        {
+            sed -n "1,/$START_MARKER/p" README.md
+            printf '\n%s\n\n' "$LATEST_NOTES"
+            sed -n "/$END_MARKER/,\$p" README.md
+        } > "$TMP_README"
         mv "$TMP_README" README.md
         echo "✅ README.md updated."
     else
@@ -187,18 +110,21 @@ if ! git diff --staged --quiet; then
 fi
 git tag -af "$VERSION" -m "Release $VERSION"
 
-# 9. Docker Build & Push
+# 9. Docker Build & Push (並列 push の各終了コードを検証)
 echo "🐳 Building Docker image..."
 DOCKER_BUILDKIT=1 docker build -t "$DOCKER_REPO:$DOCK_VER" .
 docker tag "$DOCKER_REPO:$DOCK_VER" "$DOCKER_REPO:latest"
 docker push "$DOCKER_REPO:$DOCK_VER" &
+push_ver_pid=$!
 docker push "$DOCKER_REPO:latest" &
-wait
+push_latest_pid=$!
+wait "$push_ver_pid"
+wait "$push_latest_pid"
 
-# 10. Final Push（強制プッシュで Actions との歴史のズレを解消）
-git push origin main --force --tags
-
-# 11. 掃除
-rm -f Update.md
+# 10. Final Push (force push は廃止。競合時は dockerhub-readme.yml の OGP コミット等を pull --rebase で取り込む)
+if ! git push origin main --tags; then
+    echo "⚠️ Push rejected. Run 'git pull --rebase origin main' and retry 'git push origin main --tags'." >&2
+    exit 1
+fi
 
 echo "✨ Successfully released $VERSION!"

@@ -62,13 +62,13 @@ jobs:
             echo "Checking Git & SSH..." && git --version && ssh -V
             exit'
 
-      - name: Build and push Docker image
+      - name: Push tested Docker image
         if: github.event_name != 'pull_request'
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ github.workflow }}
-          cache-to: type=gha,mode=max,scope=${{ github.workflow }}
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            [ -z "$tag" ] && continue
+            docker tag dotfiles-test:latest "$tag"
+            docker push "$tag"
+          done <<< "$TAGS"

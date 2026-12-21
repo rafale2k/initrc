@@ -3,8 +3,7 @@
 # common/_docker.sh: Docker ワークフロー最適化 (v2.0.0)
 # ------------------------------------------------------------------------------
 
-# Docker API バージョンと警告抑制
-export DOCKER_API_VERSION=1.53
+# Docker 警告抑制 (API バージョン固定はデーモン不一致の原因になるため撤廃)
 export DOCKER_HIDE_LEGACY_VERSION_WARNING=true
 
 # --- 1. 基本エイリアス ---
@@ -22,7 +21,7 @@ alias dclt='docker compose logs -f --tail 50'
 alias dps='docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" | sed -e "s/Up/$(printf "\033[32mUp\033[0m")/g" -e "s/Exited/$(printf "\033[31mExited\033[0m")/g"'
 
 # [dip] コンテナの内部 IP アドレスを一瞬で表示
-alias dip="docker ps -q | xargs docker inspect --format '{{ .Name }}: {{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' | sed 's/\///'"
+alias dip='docker ps -q | while read -r _cid; do [ -n "$_cid" ] && docker inspect --format "{{ .Name }}: {{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}" "$_cid"; done | sed "s/^\///"'
 
 # [dim] イメージをサイズ順に並べて表示（肥大化チェック）
 alias dim='docker images --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}" | (read -r; printf "%s\n" "$REPLY"; sort -hr -k3)'
@@ -52,7 +51,7 @@ _docker_fzf_select() {
 
 # [de] コンテナを選択して Exec
 de() {
-    local container="$1"
+    local container="${1:-}"
     if [ -z "$container" ]; then
         container=$(docker ps --format "{{.Names}}" | _docker_fzf_select "🐳 Select Container (Exec) > ")
     fi
@@ -64,7 +63,7 @@ de() {
 
 # [dl] コンテナを選択して Logs 表示
 dl() {
-    local container="$1"
+    local container="${1:-}"
     if [ -z "$container" ]; then
         container=$(docker ps -a --format "{{.Names}}" | _docker_fzf_select "📜 Select Container (Logs) > ")
     fi
@@ -78,19 +77,20 @@ unalias drm 2>/dev/null || true
 drm() {
     local containers
     containers=$(docker ps -a --format "{{.Names}}" | _docker_fzf_select "🗑️ Select Containers to Remove (TAB to multi-select) > " --multi)
-    if [ -n "$containers" ]; then
-        echo "$containers" | xargs docker stop
-        echo "$containers" | xargs docker rm
-    fi
+    [ -z "$containers" ] && return 0
+    while IFS= read -r _c; do
+        [ -n "$_c" ] && docker stop "$_c" && docker rm "$_c"
+    done <<< "$containers"
 }
 
 # [dri] 未使用イメージを選択して削除
 dri() {
     local images
     images=$(docker images --format "{{.Repository}}:{{.Tag}} ({{.ID}})" | _docker_fzf_select "🖼️ Select Images to Remove > " --multi | awk -F'(' '{print $2}' | tr -d ')')
-    if [ -n "$images" ]; then
-        echo "$images" | xargs docker rmi
-    fi
+    [ -z "$images" ] && return 0
+    while IFS= read -r _img; do
+        [ -n "$_img" ] && docker rmi "$_img"
+    done <<< "$images"
 }
 
 # [dce] Compose サービスを選択して Exec

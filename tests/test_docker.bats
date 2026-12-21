@@ -199,7 +199,7 @@ EOF2
 @test "drm: uses fzf to select containers and removes them" {
   cat << 'EOF2' > "$MOCK_DIR/fzf"
 #!/bin/bash
-echo "container1 container2"
+printf "container1\ncontainer2\n"
 EOF2
   chmod +x "$MOCK_DIR/fzf"
 
@@ -215,20 +215,13 @@ EOF2
           fi
       }
       export -f docker
-
-      xargs() {
-          local cmd=\"\$*\"
-          while read -r line; do
-             echo \"\$cmd \$line\" >> \"$LOG_FILE\"
-          done
-      }
-      export -f xargs
-
       drm
   "
   [ "$status" -eq 0 ]
-  command grep "docker stop container1 container2" "$LOG_FILE"
-  command grep "docker rm container1 container2" "$LOG_FILE"
+  command grep "docker stop container1" "$LOG_FILE"
+  command grep "docker rm container1" "$LOG_FILE"
+  command grep "docker stop container2" "$LOG_FILE"
+  command grep "docker rm container2" "$LOG_FILE"
 }
 
 @test "drm: missing fzf prints warning" {

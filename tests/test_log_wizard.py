@@ -1,23 +1,24 @@
+import io
+import os
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
-import sys
-import os
-import io
-import subprocess
 
 # Add the root directory to sys.path to import from scripts
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-from scripts.log_wizard import analyze_with_llm, analyze_logs
+from scripts.log_wizard import analyze_logs, analyze_with_llm
+
 
 class TestLogWizard(unittest.TestCase):
     @patch('scripts.log_wizard.shutil.which')
     @patch('scripts.log_wizard.subprocess.run')
-    def test_analyze_with_llm_error_path_generic_exception(self, mock_run, mock_which):
-        # Setup the mock to raise a generic exception
+    def test_analyze_with_llm_error_path_os_error(self, mock_run, mock_which):
+        # Setup the mock to raise an OSError
         mock_which.return_value = "/usr/bin/llm"
         error_msg = "Simulated error from subprocess"
-        mock_run.side_effect = Exception(error_msg)
+        mock_run.side_effect = OSError(error_msg)
 
         # Call the function
         result = analyze_with_llm("test log")
@@ -132,7 +133,7 @@ class TestLogWizard(unittest.TestCase):
         output = mock_stdout.getvalue()
 
         # Verify it found errors and called the LLM
-        self.assertIn("🚀 Gemini 3.8 Flash Analysis (Top 3 Errors)", output)
+        self.assertIn("🚀 gemini-3.8-flash Analysis (Top 3 Errors)", output)
         self.assertIn("This is an error in the system", output)
         self.assertIn("Another failed attempt", output)
         self.assertIn("Mocked LLM Analysis", output)

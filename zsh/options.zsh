@@ -25,9 +25,8 @@ sudo-command-line() {
 zle -N sudo-command-line
 bindkey "\e\e" sudo-command-line
 
-# 4. エイリアス・環境変数
-alias zshconfig="nano ~/dotfiles/zsh/.zshrc"
-alias reload="exec zsh -l"
+# 4. エイリアス・環境変数 (reload は common/_system.sh に一元化)
+alias zshconfig='nano "${DOTPATH:-$HOME/dotfiles}/zsh/.zshrc"'
 
 # macOS のみ ARCHFLAGS を設定 (Linux での無駄な uname fork を回避)
 if [[ "${OSTYPE:-}" == darwin* ]]; then

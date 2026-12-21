@@ -6,9 +6,8 @@ ha() {
     # 自分の dotfiles 関連ファイルから alias と function を抽出
     local base="${DOTPATH:-$HOME/dotfiles}"
     cmd=$(grep -rE "^(alias|function|[a-zA-Z0-9_-]+\(\))" "$base/common/" "$base/zsh/" "$base/bash/" \
-        | sed 's/.*:\(alias \+[^=]\+\)=.*/\1/g' \
-        | sed 's/.*:\([a-zA-Z0-9_-]\+\)()\( {\|.*\)/\1/g' \
-        | grep -vE "^(if|else|then|fi|unalias)" \
+        | sed -E 's/.*:alias[[:space:]]+([^=]+)=.*/\1/g; s/.*:function[[:space:]]+([a-zA-Z0-9_-]+).*/\1/g; s/.*:([a-zA-Z0-9_-]+)\(\).*/\1/g' \
+        | grep -vE "^(if|else|then|fi|unalias)$" \
         | sort -u \
         | fzf --prompt="🔍 Search Alias/Function > " --height 40% --reverse)
 
@@ -26,4 +25,4 @@ ha() {
 }
 
 # [ha] 単純に一覧を色付きで表示するだけ（サクッと見たい時）
-alias hall="grep -rE '^(alias|function)' ~/dotfiles/common/ | ccze -A 2>/dev/null || grep -rE '^(alias|function)' ~/dotfiles/common/"
+alias hall='grep -rE "^(alias|function)" "${DOTPATH:-$HOME/dotfiles}/common/" | ccze -A 2>/dev/null || grep -rE "^(alias|function)" "${DOTPATH:-$HOME/dotfiles}/common/"'

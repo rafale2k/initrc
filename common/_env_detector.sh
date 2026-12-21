@@ -32,10 +32,6 @@ else
         OS="linux"; PM="unknown"
     fi
     SUDO_CMD="sudo"
-
-    # Linux: コマンド名の正規化エイリアス
-    if command -v batcat >/dev/null 2>&1; then alias bat='batcat'; fi
-    if command -v fdfind >/dev/null 2>&1; then alias fd='fdfind'; fi
 fi
 
 export OS PM SUDO_CMD

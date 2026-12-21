@@ -2,41 +2,48 @@
 # bin/gen-changelog: ログ件数制限 & v-prefix 完全対応版
 
 # 1. バージョン名の整形
-INPUT_VERSION=${1:-$(git describe --tags --match "v*" --abbrev=0 2>/dev/null)}
+INPUT_VERSION=${1:-$(git describe --tags --match "v*" --abbrev=0 2>/dev/null || true)}
+if [ -z "$INPUT_VERSION" ]; then
+    INPUT_VERSION="v0.0.0"
+fi
 [[ $INPUT_VERSION != v* ]] && VERSION="v$INPUT_VERSION" || VERSION="$INPUT_VERSION"
 
 DATE=$(date +%Y-%m-%d)
 OUTPUT="CHANGELOG.md"
 
-# 2. 比較対象となる「一つ前のタグ」を探す
-PREV_TAG=$(git describe --tags --match "v*" --abbrev=0 "${VERSION}^" 2>/dev/null || echo "")
+# 2. 比較対象となる「一つ前のタグ」を探す (未作成タグの場合は現在の最新 v* タグを使用)
+if git rev-parse -q --verify "refs/tags/${VERSION}" >/dev/null 2>&1; then
+    PREV_TAG=$(git describe --tags --match "v*" --abbrev=0 "${VERSION}^" 2>/dev/null || echo "")
+else
+    PREV_TAG=$(git describe --tags --match "v*" --abbrev=0 HEAD 2>/dev/null || echo "")
+fi
 
-echo "📖 Generating changelog: $PREV_TAG -> $VERSION"
+echo "📖 Generating changelog: ${PREV_TAG:-<start>} -> $VERSION"
+
+NEW_RELEASE_TMP=$(mktemp)
+TEMP_LOG_TMP=$(mktemp)
+trap 'rm -f "$NEW_RELEASE_TMP" "$TEMP_LOG_TMP"' EXIT
 
 {
     echo "## [$VERSION] - $DATE"
     if [ -n "$PREV_TAG" ]; then
-        # ★ 修正ポイント：最新の5件だけに絞る
         git log "${PREV_TAG}..HEAD" --pretty=format:"- %s (%h)" --no-merges -n 5
-        
-        # 5件以上ある場合は「...and more」を表示
+
         TOTAL_CHANGES=$(git rev-list --count "${PREV_TAG}..HEAD")
         if [ "$TOTAL_CHANGES" -gt 5 ]; then
-            echo -e "\n- ... and $((TOTAL_CHANGES - 5)) more changes."
+            printf '\n- ... and %d more changes.' "$((TOTAL_CHANGES - 5))"
         fi
     else
-        # 初回リリース用（ここも5件に制限）
         git log --pretty=format:"- %s (%h)" --no-merges -n 5
     fi
-    echo -e "\n"
-} > "NEW_RELEASE.md"
+    printf '\n\n'
+} > "$NEW_RELEASE_TMP"
 
 # 3. CHANGELOG.md の先頭に挿入する
 if [ -f "$OUTPUT" ]; then
-    cat NEW_RELEASE.md "$OUTPUT" > TEMP_LOG.md && mv TEMP_LOG.md "$OUTPUT"
+    cat "$NEW_RELEASE_TMP" "$OUTPUT" > "$TEMP_LOG_TMP" && mv "$TEMP_LOG_TMP" "$OUTPUT"
 else
-    mv NEW_RELEASE.md "$OUTPUT"
+    mv "$NEW_RELEASE_TMP" "$OUTPUT"
 fi
 
-rm -f NEW_RELEASE.md
 echo "✅ $OUTPUT updated with $VERSION content."

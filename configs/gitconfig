@@ -10,7 +10,6 @@
     br = branch
     ci = commit
     amend = commit --amend --no-edit
-	graph = log --graph --all --format=format:'%C(bold blue)%h%C(reset) - %C(bold green)(%ar)%C(reset) %C(white)%s%C(reset) %C(bold red)- %an%C(reset)%C(bold yellow)%d%C(reset)' --abbrev-commit --date=relative
 
 [color]
     ui = auto
@@ -39,12 +38,6 @@
 [fetch]
     prune = true
 
-# マシン固有の設定があれば読み込む（名前、メールなど）
+# マシン固有の設定があれば読み込む（名前、メール、safe.directory など）
 [include]
     path = ~/.gitconfig.local
-[user]
-	email = 23348359+rafale2k@users.noreply.github.com
-	name = Dassault Rafale
-[safe]
-	directory = *
-	directory = /home/rafale/dotfiles

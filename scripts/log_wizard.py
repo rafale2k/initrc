@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-import os
-import sys
-import subprocess
 import concurrent.futures
-import shutil
+import os
 import re
+import shutil
+import subprocess
+import sys
 from collections import Counter
 
 # ANSIカラー（視認性向上）
@@ -13,17 +13,24 @@ C_CYAN = "\033[96m"
 C_YELLOW = "\033[93m"
 C_END = "\033[0m"
 
+DEFAULT_MODEL = "gemini-3.8-flash"
+MODEL_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9.\-_\/]*$")
 
-def analyze_with_llm(raw_log, llm_path=None):
-    # Gemini 3.8 Flash への「ズバッと」プロンプト
-    prompt = f"以下の1行のログから、何が起きているか、攻撃の予兆か、具体的な対策を30文字以内でズバッと指摘せよ。余計な挨拶は不要。\n\n{raw_log}"
 
-    model = os.environ.get("AI_ASSIST_MODEL", "gemini-3.8-flash")
-
+def get_active_model():
+    model = os.environ.get("AI_ASSIST_MODEL", DEFAULT_MODEL)
     # 脆弱性対策: OSコマンドインジェクションや引数インジェクションを防ぐため、
     # モデル名として安全な文字（英数字、ドット、ハイフン、アンダースコア、スラッシュ）のみを許可する。
-    if not re.match(r"^[a-zA-Z0-9][a-zA-Z0-9.\-_\/]*$", model):
-        model = "gemini-3.8-flash"
+    if not MODEL_NAME_RE.match(model):
+        return DEFAULT_MODEL
+    return model
+
+
+def analyze_with_llm(raw_log, llm_path=None):
+    # Gemini Flash 等への「ズバッと」プロンプト
+    prompt = f"以下の1行のログから、何が起きているか、攻撃の予兆か、具体的な対策を30文字以内でズバッと指摘せよ。余計な挨拶は不要。\n\n{raw_log}"
+
+    model = get_active_model()
 
     if llm_path is None:
         llm_path = shutil.which("llm")
@@ -45,7 +52,7 @@ def analyze_with_llm(raw_log, llm_path=None):
             timeout=15,
         )
         return result.stdout.strip().replace("\n", " ")
-    except Exception as e:
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError, OSError) as e:
         return f"LLM Error: {str(e)[:30]}"
 
 
@@ -74,7 +81,8 @@ def analyze_logs():
         print(f"{C_CYAN}✨ 異常ログは見つかりませんでした。{C_END}")
         return
 
-    print(f"\n{C_YELLOW}🚀 Gemini 3.8 Flash Analysis (Top 3 Errors){C_END}")
+    model = get_active_model()
+    print(f"\n{C_YELLOW}🚀 {model} Analysis (Top 3 Errors){C_END}")
     print("-" * 70)
 
     top_errors = counts.most_common(3)

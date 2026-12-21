@@ -84,8 +84,8 @@ n() {
             command nano
         fi
     fi
-    # 終了後に背景色を確実に復元
-    printf "\e]4;0;%s\a" "$bg_orig"
+    # 終了後に背景色を確実に復元 (対話シェルのみ)
+    [[ $- == *i* ]] && printf "\e]4;0;%s\a" "$bg_orig"
 }
 
 # ログ・プロセス監視用ヘルパー関数群
@@ -160,7 +160,6 @@ l() {
 alias reload='[ -n "${ZSH_VERSION:-}" ] && exec zsh -l || source ~/.bashrc'
 alias s='sudo -i'
 alias si='sudo -i'
-alias ss='sudo -s'
 alias rm='rm -i'
 alias cp='cp -i'
 alias mv='mv -i'
@@ -170,7 +169,11 @@ alias path='echo -e "${PATH//:/\n}"'
 alias ports='sudo lsof -i -P -n | grep LISTEN'
 alias myip='curl -s https://ifconfig.me'
 alias du10='du -sh * | sort -hr | head -n 10'
-alias mem='ps auxf | sort -nr -k 4 | head -n 10'
+if [ "${OS_TYPE:-$(uname -s)}" = "Darwin" ]; then
+    alias mem='ps aux | sort -nr -k 4 | head -n 10'
+else
+    alias mem='ps auxf | sort -nr -k 4 | head -n 10'
+fi
 
 # モダンコマンド置換 (PATH上のどこにあっても自動検出)
 command -v fdfind >/dev/null 2>&1 && alias fd='fdfind'
@@ -182,7 +185,11 @@ if command -v eza >/dev/null 2>&1; then
     alias la='eza -a --icons --group-directories-first'
 else
     unset LS_COLORS
-    alias ls='ls --color=auto'
+    if [ "${OS_TYPE:-$(uname -s)}" = "Darwin" ]; then
+        alias ls='ls -G'
+    else
+        alias ls='ls --color=auto'
+    fi
     alias ll='ls -alF'
     alias la='ls -a'
 fi
@@ -199,7 +206,7 @@ fi
 _smart_copy() {
   local content="$1"
   local encoded
-  encoded=$(echo -n "$content" | base64 | tr -d '\n')
+  encoded=$(printf '%s' "$content" | base64 | tr -d '\n')
 
   # 1. 常に OSC52 シーケンスを送信 (SSH 越しや tmux 越しに有効)
   printf '\033]52;c;%s\007' "$encoded"
@@ -207,16 +214,16 @@ _smart_copy() {
   # 2. ローカル OS のクリップボードツールがあれば実行
   if command -v pbcopy >/dev/null 2>&1; then
     # macOS
-    echo -n "$content" | pbcopy
+    printf '%s' "$content" | pbcopy
   elif command -v clip.exe >/dev/null 2>&1; then
     # Windows (WSL)
-    echo -n "$content" | clip.exe
-  elif [ -n "$DISPLAY" ] && command -v xclip >/dev/null 2>&1; then
+    printf '%s' "$content" | clip.exe
+  elif [ -n "${DISPLAY:-}" ] && command -v xclip >/dev/null 2>&1; then
     # Linux (X11)
-    echo -n "$content" | xclip -selection clipboard
-  elif [ -n "$WAYLAND_DISPLAY" ] && command -v wl-copy >/dev/null 2>&1; then
+    printf '%s' "$content" | xclip -selection clipboard
+  elif [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null 2>&1; then
     # Linux (Wayland)
-    echo -n "$content" | wl-copy
+    printf '%s' "$content" | wl-copy
   fi
 }
 

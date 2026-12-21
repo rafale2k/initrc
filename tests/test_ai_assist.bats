@@ -69,3 +69,17 @@ setup() {
     run _is_safe_command ":(){:|:&};:"
     [ "$status" -eq 1 ]
 }
+
+@test "_is_safe_command blocks obfuscated destructive rm variants" {
+    run _is_safe_command "sudo rm -r -f /"
+    [ "$status" -eq 1 ]
+
+    run _is_safe_command "rm -fr /*"
+    [ "$status" -eq 1 ]
+
+    run _is_safe_command "rm -rf ~"
+    [ "$status" -eq 1 ]
+
+    run _is_safe_command "rm --recursive --force /etc"
+    [ "$status" -eq 1 ]
+}

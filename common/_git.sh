@@ -19,7 +19,19 @@ unalias gl 2>/dev/null
 alias gl='git log --oneline --graph --decorate'
 
 # --- 2. Git Main Sync ---
-alias gms='git stash && git checkout $(git symbolic-ref --short refs/remotes/origin/HEAD | sed "s/origin\///") && git pull && git stash pop 2>/dev/null || true'
+gms() {
+    local default_branch stashed=0
+    default_branch=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||')
+    default_branch="${default_branch:-main}"
+
+    if ! git diff --quiet || ! git diff --cached --quiet; then
+        git stash push -m "gms auto-stash" && stashed=1
+    fi
+    git checkout "$default_branch" && git pull
+    if [ "$stashed" -eq 1 ]; then
+        git stash pop || echo "⚠️ Stash pop had conflicts; resolve manually." >&2
+    fi
+}
 
 # --- 3. git-extras & Power Aliases ---
 alias gsum='git summary'
@@ -33,7 +45,20 @@ gtoday() {
 }
 
 # --- 4. Cleanup ---
-alias gcl='git branch --merged | grep -vE "^\*|master|main|develop" | xargs -r git branch -d'
+gcl() {
+    local branch
+    git branch --merged | while IFS= read -r branch; do
+        # 先頭マーカー (*, +) と空白を除去
+        case "$branch" in
+            \**|\+*) continue ;;
+        esac
+        branch="${branch#"${branch%%[![:space:]]*}"}"
+        case "$branch" in
+            ""|master|main|develop) continue ;;
+            *) git branch -d "$branch" ;;
+        esac
+    done
+}
 
 # --- 5. Functions & AI ---
 gquick() {

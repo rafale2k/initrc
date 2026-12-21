@@ -114,19 +114,16 @@ EOF
     run ./bin/aic
 
     [ "$status" -eq 1 ]
-    [[ "$output" == *"AI failed to generate proposals."* ]]
+    [[ "$output" == *"All AI models failed"* ]]
 }
 
-@test "Succeeds with manual input" {
+@test "Outputs proposals directly in non-interactive mode" {
     export GEMINI_API_KEY="dummy_key"
 
     cat << 'EOF' > "$MOCK_DIR/git"
 #!/bin/bash
 if [[ "$1" == "diff" && "$2" == "--cached" && "$3" == "--quiet" ]]; then
     exit 1
-elif [[ "$1" == "commit" && "$2" == "-m" ]]; then
-    echo "MOCK_GIT_COMMIT: $3"
-    exit 0
 fi
 exit 0
 EOF
@@ -134,78 +131,64 @@ EOF
 
     cat << 'EOF' > "$MOCK_DIR/fzf"
 #!/bin/bash
-echo "[Manual Input]"
-exit 0
+echo "should-not-be-called"
+exit 1
 EOF
     chmod +x "$MOCK_DIR/fzf"
 
     cat << 'EOF' > "$MOCK_DIR/llm"
 #!/bin/bash
 if [[ "$1" == "prompt" ]]; then
-    echo "proposal 1"
-    echo "proposal 2"
-    echo "proposal 3"
+    echo "feat(test): proposal 1"
+    echo "fix(test): proposal 2"
+    echo "chore(test): proposal 3"
     exit 0
 fi
 exit 0
 EOF
     chmod +x "$MOCK_DIR/llm"
-
-    # We need to simulate the manual input reading from standard input
-    run bash -c "echo 'my manual message' | ./bin/aic"
-
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"MOCK_GIT_COMMIT: my manual message"* ]]
-    [[ "$output" == *"Committed successfully with Gemini 3.8 Flash!"* ]]
-}
-
-@test "Succeeds with AI proposal selection" {
-    export GEMINI_API_KEY="dummy_key"
-
-    cat << 'EOF' > "$MOCK_DIR/git"
-#!/bin/bash
-if [[ "$1" == "diff" && "$2" == "--cached" && "$3" == "--quiet" ]]; then
-    exit 1
-elif [[ "$1" == "commit" && "$2" == "-m" ]]; then
-    echo "MOCK_GIT_COMMIT: $3"
-    exit 0
-fi
-exit 0
-EOF
-    chmod +x "$MOCK_DIR/git"
-
-    cat << 'EOF' > "$MOCK_DIR/fzf"
-#!/bin/bash
-echo "feat(test): my ai proposal"
-exit 0
-EOF
-    chmod +x "$MOCK_DIR/fzf"
-
-    cat << 'EOF' > "$MOCK_DIR/llm"
-#!/bin/bash
-if [[ "$1" == "prompt" ]]; then
-    echo "feat(test): my ai proposal"
-    echo "fix(test): my ai proposal 2"
-    echo "chore(test): my ai proposal 3"
-    exit 0
-fi
-exit 0
-EOF
-    chmod +x "$MOCK_DIR/llm"
-
-    cat << 'EOF' > "$MOCK_DIR/pbcopy"
-#!/bin/bash
-# Mocking pbcopy
-cat > /dev/null
-echo "MOCK_PBCOPY_CALLED"
-exit 0
-EOF
-    chmod +x "$MOCK_DIR/pbcopy"
 
     run ./bin/aic
 
     [ "$status" -eq 0 ]
-    [[ "$output" == *"MOCK_GIT_COMMIT: feat(test): my ai proposal"* ]]
-    [[ "$output" == *"Message copied to clipboard."* ]]
-    [[ "$output" == *"Committed successfully with Gemini 3.8 Flash!"* ]]
+    [[ "$output" == *"feat(test): proposal 1"* ]]
+    [[ "$output" == *"fix(test): proposal 2"* ]]
+    [[ "$output" == *"chore(test): proposal 3"* ]]
+}
+
+@test "Preserves backslashes in git diff passed to llm" {
+    export GEMINI_API_KEY="dummy_key"
+
+    cat << 'EOF' > "$MOCK_DIR/git"
+#!/bin/bash
+if [[ "$1" == "diff" && "$2" == "--cached" && "$3" == "--quiet" ]]; then
+    exit 1
+elif [[ "$1" == "diff" && "$2" == "--cached" && -z "$3" ]]; then
+    printf '+printf "a\\nb\\tc"\n'
+    exit 0
+fi
+exit 0
+EOF
+    chmod +x "$MOCK_DIR/git"
+
+    cat << 'EOF' > "$MOCK_DIR/fzf"
+#!/bin/bash
+exit 0
+EOF
+    chmod +x "$MOCK_DIR/fzf"
+
+    cat << 'EOF' > "$MOCK_DIR/llm"
+#!/bin/bash
+if [[ "$1" == "prompt" ]]; then
+    cat
+    exit 0
+fi
+exit 0
+EOF
+    chmod +x "$MOCK_DIR/llm"
+
+    run ./bin/aic
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'a\nb\tc'* ]]
 }

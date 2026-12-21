@@ -14,7 +14,7 @@ else
 fi
 export DOTPATH
 
-# 2. PATH の設定 (重複追加を防ぎつつ $HOME/bin を優先)
+# 2. PATH の設定 (重複追加を防ぎつつ $DOTPATH/bin, $HOME/bin を優先)
 case ":$PATH:" in
     *":$HOME/.local/bin:"*) ;;
     *) PATH="$HOME/.local/bin:$PATH" ;;
@@ -23,10 +23,17 @@ case ":$PATH:" in
     *":$HOME/bin:"*) ;;
     *) PATH="$HOME/bin:$PATH" ;;
 esac
+case ":$PATH:" in
+    *":$DOTPATH/bin:"*) ;;
+    *) PATH="$DOTPATH/bin:$PATH" ;;
+esac
 export PATH
 
-# 3. .env の読み込み
-if [ -f "$DOTPATH/configs/.env" ]; then
+# 3. .env の読み込み (正規パス configs/.env、未配置時は旧パスへフォールバック)
+if [ -r "$DOTPATH/scripts/lib_llm.sh" ]; then
+    source "$DOTPATH/scripts/lib_llm.sh"
+    initrc_load_env "$DOTPATH"
+elif [ -f "$DOTPATH/configs/.env" ]; then
     source "$DOTPATH/configs/.env" > /dev/null 2>&1
 fi
 

@@ -4,12 +4,6 @@
 
 export OSH="${OSH:-$HOME/.oh-my-bash}"
 
-# --- [自動テーマデプロイ] ---
-if [ -d "$OSH" ]; then
-    mkdir -p "$OSH/custom/themes/rafale-sre"
-    ln -sf "$DOTPATH/bash/rafale-sre.theme.sh" "$OSH/custom/themes/rafale-sre/rafale-sre.theme.sh"
-fi
-
 # shellcheck disable=SC2034
 OSH_THEME="rafale-sre"
 
@@ -39,9 +33,8 @@ HISTCONTROL=ignoreboth
 shopt -s histappend
 shopt -s autocd 2>/dev/null
 
-# 5. エイリアス
+# 5. エイリアス (reload は common/_system.sh に一元化)
 alias bashconfig='nano ~/.bashrc'
-alias reload='exec bash'
 
 # ==============================================================================
 # root ユーザー専用：防御型エイリアス設定

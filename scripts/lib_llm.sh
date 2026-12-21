@@ -53,18 +53,18 @@ initrc_setup_llm_env() {
 
     initrc_load_env "$DOTPATH" "$USER_HOME"
 
-    # Ensure ~/.local/bin is in PATH (supports sudo environments)
+    # Append ~/.local/bin and /usr/local/bin if missing (preserves caller PATH precedence, e.g. mocks)
     case ":$PATH:" in
         *":$USER_HOME/.local/bin:"*) ;;
-        *) PATH="$USER_HOME/.local/bin:$PATH" ;;
+        *) PATH="$PATH:$USER_HOME/.local/bin" ;;
     esac
     case ":$PATH:" in
         *":$HOME/.local/bin:"*) ;;
-        *) PATH="$HOME/.local/bin:$PATH" ;;
+        *) PATH="$PATH:$HOME/.local/bin" ;;
     esac
     case ":$PATH:" in
         *":/usr/local/bin:"*) ;;
-        *) PATH="/usr/local/bin:$PATH" ;;
+        *) PATH="$PATH:/usr/local/bin" ;;
     esac
     export PATH
 

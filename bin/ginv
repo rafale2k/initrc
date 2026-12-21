@@ -12,7 +12,7 @@ while [ -L "$_ginv_src" ]; do
 done
 DOTPATH="${DOTPATH:-$(cd -P "$(dirname "$_ginv_src")/.." && pwd)}"
 unset _ginv_src _ginv_dir
-# shellcheck source=scripts/lib_llm.sh
+# shellcheck disable=SC1091
 source "$DOTPATH/scripts/lib_llm.sh"
 initrc_load_env "$DOTPATH"
 
@@ -31,5 +31,6 @@ fi
 
 [ -z "$INPUT" ] && exit 1
 
+# shellcheck disable=SC2154
 llm "$INPUT" -m "$MODEL" "${INITRC_MODEL_OPTS[@]}" --no-stream
 

@@ -118,8 +118,10 @@ jobs:
   macos-test:
     name: 🍎 macOS latest Build
     runs-on: macos-latest
+    timeout-minutes: 10
     env:
       DOTPATH: ${{ github.workspace }}
+      HOMEBREW_NO_AUTO_UPDATE: 1
       PATH: /Users/runner/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
 
     steps:

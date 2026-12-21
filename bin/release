@@ -2,7 +2,7 @@
 set -euo pipefail
 
 DOTPATH="${DOTPATH:-$(cd "$(dirname "$0")/.." && pwd)}"
-# shellcheck source=scripts/lib_llm.sh
+# shellcheck disable=SC1091
 source "$DOTPATH/scripts/lib_llm.sh"
 initrc_setup_llm_env
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # common/_ai_assist.sh の ask 関数を呼び出すラッパー
 DOTPATH="${DOTPATH:-$(cd "$(dirname "$0")/.." && pwd)}"
-# shellcheck source=scripts/lib_llm.sh
+# shellcheck disable=SC1091
 source "$DOTPATH/scripts/lib_llm.sh"
 initrc_load_env "$DOTPATH"
 # shellcheck disable=SC1091

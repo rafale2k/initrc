@@ -77,8 +77,10 @@ initrc_setup_llm_env() {
 # Populate INITRC_MODEL_OPTS array with model-specific llm CLI options.
 initrc_get_model_opts() {
     local model="$1"
+    # shellcheck disable=SC2034
     INITRC_MODEL_OPTS=()
     if [[ "$model" =~ gemini-3\.[0-9]-flash ]]; then
+        # shellcheck disable=SC2034
         INITRC_MODEL_OPTS=(-o thinking_level low)
     fi
 }

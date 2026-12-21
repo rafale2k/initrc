@@ -24,6 +24,7 @@ trap cleanup EXIT
 source scripts/self_heal.sh
 
 # Mock commands for testing
+# shellcheck disable=SC2329
 command() {
     if [[ "$1" == "-v" ]]; then
         local tool
@@ -37,6 +38,7 @@ command() {
     builtin command "$@"
 }
 
+# shellcheck disable=SC2329
 hash() {
     local arg
     for arg in "$@"; do
@@ -49,10 +51,7 @@ hash() {
     return 0
 }
 
-whoami() {
-    echo "testuser"
-}
-
+# shellcheck disable=SC2329
 date() {
     if [[ "$1" == "+%s" ]]; then
         echo "${MOCK_DATE:-1000000}"

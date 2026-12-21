@@ -7,7 +7,7 @@ export AI_ASSIST_MODEL="${AI_ASSIST_MODEL:-gemini-3.8-flash}"
 
 # 共通 LLM ヘルパーの読み込み (スタンドアロン source 時も動作するよう存在確認)
 if [ -n "${DOTPATH:-}" ] && [ -r "$DOTPATH/scripts/lib_llm.sh" ]; then
-    # shellcheck source=scripts/lib_llm.sh
+    # shellcheck disable=SC1091
     source "$DOTPATH/scripts/lib_llm.sh"
 fi
 
@@ -21,6 +21,7 @@ _call_llm() {
         opts=($AI_ASSIST_OPTIONS)
     elif declare -F initrc_get_model_opts >/dev/null 2>&1; then
         initrc_get_model_opts "$AI_ASSIST_MODEL"
+        # shellcheck disable=SC2154
         opts=("${INITRC_MODEL_OPTS[@]}")
     elif [[ "$AI_ASSIST_MODEL" =~ gemini-3\.[0-9]-flash ]]; then
         opts=(-o thinking_level low)

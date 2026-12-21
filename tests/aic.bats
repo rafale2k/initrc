@@ -79,8 +79,15 @@ exit 0
 EOF
     chmod +x "$MOCK_DIR/git"
 
-    # Not creating fzf or llm mock intentionally to simulate missing tools
-    run ./bin/aic
+    # Build an isolated PATH without fzf/llm (host CI may have them installed)
+    mkdir -p "$MOCK_DIR/cleanbin" "$MOCK_DIR/empty_home"
+    local util util_path
+    for util in bash sh dirname id getent cut cat mktemp rm grep head tail; do
+        util_path=$(command -v "$util" 2>/dev/null || true)
+        [ -n "$util_path" ] && ln -sf "$util_path" "$MOCK_DIR/cleanbin/$util"
+    done
+
+    run env HOME="$MOCK_DIR/empty_home" PATH="$MOCK_DIR:$MOCK_DIR/cleanbin" bash ./bin/aic
 
     [ "$status" -eq 1 ]
     [[ "$output" == *"Required tools (fzf, llm) not found."* ]]

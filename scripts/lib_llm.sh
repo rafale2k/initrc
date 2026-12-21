@@ -97,8 +97,16 @@ initrc_call_llm_model() {
 
     local err_file output ret err_msg
     err_file=$(mktemp)
-    output=$(printf '%s\n' "$input_data" | timeout "${timeout_sec}s" llm prompt -m "$model" "${INITRC_MODEL_OPTS[@]}" -s "$system_prompt" 2>"$err_file")
-    ret=$?
+    if command -v timeout >/dev/null 2>&1; then
+        output=$(printf '%s\n' "$input_data" | timeout "${timeout_sec}s" llm prompt -m "$model" "${INITRC_MODEL_OPTS[@]}" -s "$system_prompt" 2>"$err_file")
+        ret=$?
+    elif command -v gtimeout >/dev/null 2>&1; then
+        output=$(printf '%s\n' "$input_data" | gtimeout "${timeout_sec}s" llm prompt -m "$model" "${INITRC_MODEL_OPTS[@]}" -s "$system_prompt" 2>"$err_file")
+        ret=$?
+    else
+        output=$(printf '%s\n' "$input_data" | llm prompt -m "$model" "${INITRC_MODEL_OPTS[@]}" -s "$system_prompt" 2>"$err_file")
+        ret=$?
+    fi
 
     err_msg=$(cat "$err_file" 2>/dev/null || true)
     rm -f "$err_file"

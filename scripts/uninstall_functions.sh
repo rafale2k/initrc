@@ -87,17 +87,15 @@ remove_initrc_symlinks() {
         done
     fi
 
-    # 3. Oh My Zsh のカスタムプラグイン/テーマ
+    # 3. Oh My Zsh のカスタムプラグイン/テーマ (Bash 3.2 / macOS 互換)
     local zsh_custom="$t/.oh-my-zsh/custom"
     if [ -d "$zsh_custom" ]; then
-        (
-            shopt -s globstar dotglob nullglob
-            for link in "$zsh_custom"/**/*; do
-                if _is_dotpath_symlink "$link"; then
-                    rm "$link"
-                fi
-            done
-        )
+        local link
+        while IFS= read -r -d '' link; do
+            if _is_dotpath_symlink "$link"; then
+                rm "$link"
+            fi
+        done < <(find "$zsh_custom" -type l -print0 2>/dev/null)
         echo "  ✅ Cleaned Oh My Zsh custom links"
     fi
 }

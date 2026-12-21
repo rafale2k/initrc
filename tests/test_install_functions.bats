@@ -290,6 +290,9 @@ MOCK_OS
     chmod() { echo "chmod $@"; return 0; }
 
     export -f command pipx chmod
+    export DOTPATH="$MOCK_DIR/fake_dotpath"
+    mkdir -p "$DOTPATH/bin"
+    touch "$DOTPATH/bin/ginv"
     export HOME="$MOCK_DIR/fake_home"
     mkdir -p "$HOME/bin"
 
@@ -298,26 +301,33 @@ MOCK_OS
     [[ "$output" == *"pipx install llm"* ]]
     [[ "$output" == *"pipx inject llm llm-gemini"* ]]
 
-    [ -f "$HOME/bin/ginv" ]
+    [ -L "$HOME/bin/ginv" ]
 }
 
 @test "deploy_configs" {
-    perl() { return 0; }
-    ln() { echo "ln $@"; return 0; }
-    export -f perl ln
-
     export DOTPATH="$MOCK_DIR/fake_dotpath"
     export HOME="$MOCK_DIR/fake_home"
-    mkdir -p "$HOME"
+    mkdir -p "$DOTPATH/zsh" "$DOTPATH/bash" "$DOTPATH/configs" "$HOME/.oh-my-bash"
+    printf 'DOTPATH=__DOTPATH__\n' > "$DOTPATH/zsh/.zshrc"
+    printf 'DOTPATH=__DOTPATH__\n' > "$DOTPATH/bash/.bashrc"
+    touch "$DOTPATH/configs/gitconfig" "$DOTPATH/configs/gitignore_global" "$DOTPATH/bash/rafale-sre.theme.sh"
 
     run deploy_configs "$HOME"
 
     [ "$status" -eq 0 ]
-    [[ "$output" == *"ln -sfn"* ]]
+    [ -L "$HOME/.gitconfig" ]
+    [ -L "$HOME/.gitignore_global" ]
+    [ -L "$HOME/.oh-my-bash/custom/themes/rafale-sre/rafale-sre.theme.sh" ]
+    command grep -qF "DOTPATH=$DOTPATH" "$HOME/.zshrc"
+    command grep -qF "DOTPATH=$DOTPATH" "$HOME/.bashrc"
 }
 
 @test "setup_root_loader" {
+    export DOTPATH="/tmp/my dir's dotpath"
     _sudo() {
+        if [[ "$1" == "test" ]]; then
+            return 1
+        fi
         if [[ "$*" == *"grep -q .bashrc_rafale"* ]]; then
             return 1
         fi
@@ -327,8 +337,8 @@ MOCK_OS
 
     run setup_root_loader
     [ "$status" -eq 0 ]
-    command grep "_sudo bash -c cat << 'EOF' > /root/.bashrc_rafale" "$LOG_FILE"
-    command grep "_sudo bash -c echo 'source /root/.bashrc_rafale' >> /root/.bashrc" "$LOG_FILE"
+    command grep -F "_sudo bash -c cat << 'EOF' > /root/.bashrc_rafale" "$LOG_FILE"
+    command grep -F "_sudo bash -c echo 'source /root/.bashrc_rafale' >> /root/.bashrc" "$LOG_FILE"
 }
 
 @test "verify_installation with all tools missing" {

@@ -4,14 +4,23 @@
 # Default: gemini-3.8-flash (thinking_level: low)
 # =================================================================
 
+_ginv_src="$0"
+while [ -L "$_ginv_src" ]; do
+    _ginv_dir="$(cd -P "$(dirname "$_ginv_src")" && pwd)"
+    _ginv_src="$(readlink "$_ginv_src")"
+    [[ "$_ginv_src" != /* ]] && _ginv_src="$_ginv_dir/$_ginv_src"
+done
+DOTPATH="${DOTPATH:-$(cd -P "$(dirname "$_ginv_src")/.." && pwd)}"
+unset _ginv_src _ginv_dir
+# shellcheck disable=SC1091
+source "$DOTPATH/scripts/lib_llm.sh"
+initrc_load_env "$DOTPATH"
+
 MODEL="${AI_ASSIST_MODEL:-gemini-3.8-flash}"
-OPTS=()
-if [[ "$MODEL" =~ gemini-3\.[0-9]-flash ]]; then
-    OPTS=(-o thinking_level low)
-fi
+initrc_get_model_opts "$MODEL"
 
 # 入力の取得 (引数優先、なければ標準入力)
-if [ -n "$1" ]; then
+if [ -n "${1:-}" ]; then
     INPUT="$*"
 elif [ ! -t 0 ]; then
     INPUT=$(cat)
@@ -22,5 +31,6 @@ fi
 
 [ -z "$INPUT" ] && exit 1
 
-llm "$INPUT" -m "$MODEL" "${OPTS[@]}" --no-stream
+# shellcheck disable=SC2154
+llm "$INPUT" -m "$MODEL" "${INITRC_MODEL_OPTS[@]}" --no-stream
 

@@ -44,37 +44,42 @@ install_all_packages     # パッケージ + git-extras インストール
 
 echo "🔗 Syncing submodules..."
 # .git がなくても、中身が空っぽなら強制的に取得しに行く
-if [ -d ".git" ] || [ -f "zsh/.zshrc" ]; then
+if [ -d "$DOTPATH/.git" ] || [ -f "$DOTPATH/zsh/.zshrc" ]; then
      git config --global --add safe.directory "$DOTPATH"
      # .git がない場合は、ここで改めて clone するか init する
-     git submodule update --init --recursive || echo "⚠️ Submodule sync failed"
+     git -C "$DOTPATH" submodule update --init --recursive || echo "⚠️ Submodule sync failed"
 
     # Apply patches
     echo "🩹 Applying patches..."
-    patch -p0 < "$DOTPATH/patches/alias-finder-remove-backward-compatibility.patch" --forward || echo "⚠️ Patch failed or already applied"
-    patch -p0 < "$DOTPATH/patches/powerlevel10k-vcs-bold.patch" --forward || echo "⚠️ Patch failed or already applied"
+    patch -d "$DOTPATH" -p0 < "$DOTPATH/patches/alias-finder-remove-backward-compatibility.patch" --forward || echo "⚠️ Patch failed or already applied"
+    patch -d "$DOTPATH" -p0 < "$DOTPATH/patches/powerlevel10k-vcs-bold.patch" --forward || echo "⚠️ Patch failed or already applied"
     patch -p1 < "$DOTPATH/patches/zsh-syntax-highlighting/0001-highlight-pipeline-starts-if-multifuncdef.patch" --directory="$DOTPATH/zsh/plugins/zsh-syntax-highlighting" --forward || echo "⚠️ Patch failed or already applied"
 else
      echo "⚠️ Context unknown, skipping..."
 fi
 
 setup_oh_my_zsh          # OMZ & プラグインリンク
-setup_ai_tools           # AI ツール (ginv) 作成
+setup_ai_tools           # AI ツール (ginv) リンク作成
 deploy_configs "$HOME"   # 設定ファイル展開
 
-# 4. Git Identity
-if [ -z "$(git config --global user.name)" ]; then
-    git config --global user.name "rafale2k"
-    git config --global user.email "rafale2k@example.com"
+# 4. Git Identity (固定値を注入せず、未設定時は ~/.gitconfig.local の利用を案内)
+if [ -z "$(git config --global user.name || true)" ]; then
+    echo "ℹ️  Git user.name is not set. Configure it in ~/.gitconfig.local (see configs/.gitconfig.local.template)."
 fi
 
 # 5. Root対応 & PATH設定
 setup_root_loader "$HOME"
 
 echo "⚙️  Verifying PATH in .zshrc..."
-if ! grep -q "export PATH=\"\$HOME/bin:\$PATH\"" "$HOME/.zshrc"; then
-    # SC2016 対策: ダブルクォートを使って変数を適切にエスケープ
-    sed -i "1i export PATH=\"\$HOME/bin:\$PATH\"" "$HOME/.zshrc"
+# shellcheck disable=SC2016
+if [ -f "$HOME/.zshrc" ] && ! grep -qF 'export PATH="$HOME/bin:$PATH"' "$HOME/.zshrc"; then
+    _tmp_zshrc=$(mktemp)
+    {
+        # shellcheck disable=SC2016
+        printf 'export PATH="$HOME/bin:$PATH"\n'
+        cat "$HOME/.zshrc"
+    } > "$_tmp_zshrc" && mv "$_tmp_zshrc" "$HOME/.zshrc"
+    rm -f "$_tmp_zshrc"
 fi
 
 export PATH="$HOME/bin:$PATH"

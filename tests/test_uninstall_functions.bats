@@ -16,16 +16,21 @@ teardown() {
 }
 
 
-@test "remove_initrc_loader removes powerlevel10k config and .p10k.zsh" {
+@test "remove_initrc_loader removes initrc loader, powerlevel10k config, and .p10k.zsh while keeping unrelated lines" {
   # Mock bashrc and zshrc files
   cat << 'MOCK' > "$HOME/.bashrc"
 # some normal bashrc line
+export DOTPATH="/tmp/initrc"
+source "$DOTPATH/common/loader.sh"
+source /root/.bashrc_rafale
+export MY_NOTE="p10k reference to keep"
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh # powerlevel10k
 # another normal line
 MOCK
 
   cat << 'MOCK' > "$HOME/.zshrc"
 # some normal zshrc line
+export PATH="$HOME/bin:$PATH"
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 # Enable Powerlevel10k instant prompt. Should stay close to the top of ~/.zshrc.
@@ -43,56 +48,70 @@ MOCK
   [ "$status" -eq 0 ]
 
   # Check output
-  [[ "$output" == *"Final mop-up of Powerlevel10k leftovers..."* ]]
+  [[ "$output" == *"Cleaning up initrc loader"* ]]
   [[ "$output" == *"Removed .p10k.zsh"* ]]
 
   # .p10k.zsh should be removed
   [ ! -f "$HOME/.p10k.zsh" ]
 
-  # Check that offensive lines are removed, but normal ones are kept
+  # Check that loader and p10k lines are removed, while unrelated lines are kept
   run cat "$HOME/.bashrc"
-  [[ ! "$output" == *"powerlevel10k"* ]]
-  [[ ! "$output" == *"p10k"* ]]
+  [[ "$output" != *"common/loader.sh"* ]]
+  [[ "$output" != *".bashrc_rafale"* ]]
+  [[ "$output" != *"export DOTPATH="* ]]
+  [[ "$output" != *"powerlevel10k"* ]]
+  [[ "$output" == *'MY_NOTE="p10k reference to keep"'* ]]
   [[ "$output" == *"# some normal bashrc line"* ]]
   [[ "$output" == *"# another normal line"* ]]
 
   run cat "$HOME/.zshrc"
-  [[ ! "$output" == *"powerlevel10k"* ]]
-  [[ ! "$output" == *"p10k"* ]]
-  [[ ! "$output" == *"instant prompt"* ]]
+  [[ "$output" != *'export PATH="$HOME/bin:$PATH"'* ]]
+  [[ "$output" != *"powerlevel10k"* ]]
+  [[ "$output" != *"p10k-instant-prompt"* ]]
+  [[ "$output" != *"p10k configure"* ]]
   [[ "$output" == *"# some normal zshrc line"* ]]
   [[ "$output" == *"# another normal line"* ]]
 }
 
-@test "remove_initrc_symlinks removes standard dotfile symlinks pointing anywhere (based on current implementation)" {
-  # Based on current implementation, dots are removed if they are just symlinks.
-  # Let's create symlinks
-  ln -s /dev/null "$HOME/.vimrc"
-  ln -s /dev/null "$HOME/.gitconfig"
-  ln -s /dev/null "$HOME/.inputrc"
-  ln -s /dev/null "$HOME/.gitignore_global"
-  ln -s /dev/null "$HOME/.nanorc"
+@test "remove_initrc_symlinks removes standard dotfile symlinks pointing to DOTPATH only" {
+  mkdir -p "$DOTPATH/configs"
+  touch "$DOTPATH/configs/vimrc" "$DOTPATH/configs/gitconfig" "$DOTPATH/configs/inputrc" "$DOTPATH/configs/gitignore_global"
 
-  # Let's also create regular files to ensure they are NOT removed
-  touch "$HOME/regular_file"
-  # Let's mock a file with same name but not symlink (if we didn't ln it above)
-  # Actually wait, we already created symlinks for all dots. Let's make one a regular file
-  rm "$HOME/.nanorc"
+  # Symlinks pointing into DOTPATH (should be removed)
+  ln -s "$DOTPATH/configs/vimrc" "$HOME/.vimrc"
+  ln -s "$DOTPATH/configs/gitconfig" "$HOME/.gitconfig"
+  ln -s "$DOTPATH/configs/inputrc" "$HOME/.inputrc"
+
+  # Symlink pointing somewhere else (must be preserved)
+  ln -s /dev/null "$HOME/.gitignore_global"
+
+  # Regular file (must be preserved)
   touch "$HOME/.nanorc"
+  touch "$HOME/regular_file"
 
   run remove_initrc_symlinks "$HOME"
 
   [ "$status" -eq 0 ]
 
-  # Removed
+  # Removed (pointed to DOTPATH)
   [ ! -L "$HOME/.vimrc" ]
   [ ! -L "$HOME/.gitconfig" ]
   [ ! -L "$HOME/.inputrc" ]
-  [ ! -L "$HOME/.gitignore_global" ]
 
   # Preserved
+  [ -L "$HOME/.gitignore_global" ]
   [ -f "$HOME/.nanorc" ]
   [ -f "$HOME/regular_file" ]
+}
+
+@test "remove_initrc_symlinks fails safely when DOTPATH is unset" {
+  unset DOTPATH
+  ln -s /dev/null "$HOME/.vimrc"
+
+  run remove_initrc_symlinks "$HOME"
+
+  [ "$status" -eq 1 ]
+  [ -L "$HOME/.vimrc" ]
 }
 
 @test "remove_initrc_symlinks removes bin symlinks pointing to DOTPATH only" {

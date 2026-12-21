@@ -30,7 +30,7 @@ add-zsh-hook precmd _my_precmd_latency
 # then immediately remove this precmd hook to avoid per-prompt overhead.
 _patch_zsyh_path_checker() {
     # shellcheck disable=SC2154
-    if (( $+functions[_zsh_highlight_main_highlighter_check_path] )) && [[ -z "${_ZSYH_PATH_CHECKER_PATCHED:-}" ]]; then
+    if (( $+functions[_zsh_highlight_main_highlighter_check_path] )) && (( $+functions[_zsh_highlight_main_highlighter_expand_path] )) && [[ -z "${_ZSYH_PATH_CHECKER_PATCHED:-}" ]]; then
         export _ZSYH_PATH_CHECKER_PATCHED=1
 
         # shellcheck disable=all

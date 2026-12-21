@@ -31,20 +31,41 @@ dcheck() {
         fi
 
         if [ ${#missing_tools[@]} -gt 0 ]; then
-            # 不足ツールを通知レポートへ追記
+            # 非対話バックグラウンドで sudo パスワード待ちハングしないよう -n を付与
+            if [ "${EUID:-$(id -u)}" -eq 0 ] || [ "${OS:-}" = "mac" ]; then
+                export SUDO_CMD=""
+            else
+                export SUDO_CMD="sudo -n"
+            fi
+
+            local install_ok=0
+            if [ -r "${DOTPATH:-}/scripts/install_functions.sh" ]; then
+                # shellcheck disable=SC1091
+                source "$DOTPATH/scripts/install_functions.sh"
+                if install_all_packages > /dev/null 2>&1; then
+                    install_ok=1
+                fi
+            fi
+
+            local any_failed=0
             for t in "${missing_tools[@]}"; do
-                echo "$t" >> "$report_file"
+                if command -v "$t" >/dev/null 2>&1; then
+                    echo "$t" >> "$report_file"
+                else
+                    echo "failed:$t" >> "$report_file"
+                    any_failed=1
+                fi
             done
 
-            # install_all_packages で一括インストール (出力は捨てる)
-            # shellcheck disable=SC1091
-            source "$DOTPATH/scripts/install_functions.sh"
-            install_all_packages > /dev/null 2>&1
+            # インストールが成功し不足が解消された場合のみキャッシュ更新
+            if [ "$install_ok" -eq 1 ] && [ "$any_failed" -eq 0 ]; then
+                echo "$now" > "$cache_file"
+            fi
+        else
+            echo "$now" > "$cache_file"
         fi
-
-        echo "$now" > "$cache_file"
     ) &
-    # サブシェル全体をバックグラウンドジョブとして切り離す
-    # disown はこの関数を呼んだシェルのジョブ #1 を対象にする
-    disown
+    local bg_pid=$!
+    # サブシェルを明示 PID でバックグラウンドジョブから切り離す
+    disown "$bg_pid" 2>/dev/null || true
 }

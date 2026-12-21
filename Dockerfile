@@ -1,9 +1,11 @@
 # syntax=docker/dockerfile:1
 
+ARG ALPINE_IMAGE=alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+
 # ==========================================
 # 1. fzf ダウンロードステージ (公式バイナリの取得)
 # ==========================================
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS fzf-downloader
+FROM ${ALPINE_IMAGE} AS fzf-downloader
 
 ARG FZF_VERSION=v0.75.0
 ARG TARGETARCH
@@ -25,7 +27,7 @@ RUN --mount=type=cache,target=/var/cache/apk \
 # ==========================================
 # 2. Python 仮想環境ビルドステージ
 # ==========================================
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS python-builder
+FROM ${ALPINE_IMAGE} AS python-builder
 
 RUN --mount=type=cache,target=/var/cache/apk \
     apk upgrade --no-cache && \
@@ -46,27 +48,25 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # ==========================================
 # 3. dotfiles 整理ステージ (不要ファイル削除・サイズ最小化)
 # ==========================================
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS dotfiles-builder
+FROM ${ALPINE_IMAGE} AS dotfiles-builder
 
 SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 
 WORKDIR /build
 COPY . .
 
-# 徹底的な不要ファイル削除 (ドキュメント、テスト、サンプル、未使用プラグイン/テーマ)
+# 不要ファイル削除 (ドキュメント、テスト、サンプル、未使用プラグイン/テーマ)
+# ※ ライセンスコンプライアンスのため LICENSE* は保持する
 RUN find . \( -name ".git" -o -name "docs" -o -name "examples" -o -name ".vscode" -o -name ".github" \) -exec rm -rf {} + && \
     find . -mindepth 2 -name "Dockerfile" -delete && \
     find . -name "*.md" -not -name "README.md" -delete && \
-    find . \( -name "LICENSE*" -o -name "CHANGELOG*" \) -delete && \
+    find . -name "CHANGELOG*" -delete && \
     # oh-my-zshの未使用プラグインとテーマを削除 (サイズ削減の要)
     find oh-my-zsh/plugins -mindepth 1 -maxdepth 1 \
         ! -name "git" \
         ! -name "git-extras" \
         ! -name "docker" \
         ! -name "docker-compose" \
-        ! -name "copyfile" \
-        ! -name "copypath" \
-        ! -name "z" \
         -exec rm -rf {} + && \
     find oh-my-zsh/themes -mindepth 1 -maxdepth 1 \
         ! -name "robbyrussell.zsh-theme" \
@@ -75,7 +75,7 @@ RUN find . \( -name ".git" -o -name "docs" -o -name "examples" -o -name ".vscode
 # ==========================================
 # 4. 実行ステージ
 # ==========================================
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime
+FROM ${ALPINE_IMAGE} AS runtime
 
 LABEL org.opencontainers.image.source="https://github.com/rafale2k/initrc"
 

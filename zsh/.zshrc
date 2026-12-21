@@ -11,7 +11,6 @@ fi
 export DOTPATH="${DOTPATH:-$HOME/dotfiles}"
 export ZSH="$HOME/.oh-my-zsh"
 export EDITOR=nano
-export TERM=xterm-256color
 export COLORTERM=truecolor
 
 typeset -U path
@@ -38,8 +37,6 @@ plugins=(
   git-extras
   docker
   docker-compose
-  copyfile
-  copypath
   zsh-autosuggestions
   zsh-syntax-highlighting
   history-search-multi-word

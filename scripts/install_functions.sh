@@ -144,43 +144,53 @@ setup_oh_my_zsh() {
 }
 
 setup_ai_tools() {
+    : "${DOTPATH:=$HOME/dotfiles}"
     if ! command -v llm >/dev/null 2>&1; then
         pipx install llm && pipx inject llm llm-gemini
     fi
-    cat << 'EOF' > "$HOME/bin/ginv"
-#!/bin/bash
-MODEL="${AI_ASSIST_MODEL:-gemini-3.8-flash}"
-OPTS=()
-if [[ "$MODEL" =~ gemini-3\.[0-9]-flash ]]; then
-    OPTS=(-o thinking_level low)
-fi
-if [ -n "$1" ]; then
-    INPUT="$*"
-elif [ ! -t 0 ]; then
-    INPUT=$(cat)
-else
-    echo "Usage: ginv 'prompt' or command | ginv" >&2
-    exit 1
-fi
-[ -z "$INPUT" ] && exit 1
-llm "$INPUT" -m "$MODEL" "${OPTS[@]}" --no-stream
-EOF
-    chmod +x "$HOME/bin/ginv"
+    mkdir -p "$HOME/bin"
+    if [ -f "$DOTPATH/bin/ginv" ]; then
+        chmod +x "$DOTPATH/bin/ginv"
+        ln -sfn "$DOTPATH/bin/ginv" "$HOME/bin/ginv"
+    else
+        echo "⚠️  $DOTPATH/bin/ginv not found." >&2
+        return 1
+    fi
 }
 
 deploy_configs() {
-    safe_replace() { perl -pe "s|__DOTPATH__|$DOTPATH|g" "$1" > "$2"; }
-    safe_replace "$DOTPATH/zsh/.zshrc" "$1/.zshrc"
-    safe_replace "$DOTPATH/bash/.bashrc" "$1/.bashrc"
-    ln -sfn "$DOTPATH/configs/gitconfig" "$1/.gitconfig"
+    local target_home="$1"
+    safe_replace() {
+        DOTPATH_VAL="$DOTPATH" perl -pe 's/__DOTPATH__/$ENV{DOTPATH_VAL}/g' "$1" > "$2"
+    }
+    safe_replace "$DOTPATH/zsh/.zshrc" "$target_home/.zshrc"
+    safe_replace "$DOTPATH/bash/.bashrc" "$target_home/.bashrc"
+
+    # configs/ 配下のドットファイルを一貫してシンボリックリンク
+    local name src
+    for name in gitconfig gitignore_global vimrc inputrc nanorc; do
+        src="$DOTPATH/configs/$name"
+        if [ -f "$src" ]; then
+            ln -sfn "$src" "$target_home/.$name"
+        fi
+    done
+
+    # Oh My Bash カスタムテーマをデプロイ (シェル起動時の副作用を排除)
+    local osh_dir="${OSH:-$target_home/.oh-my-bash}"
+    if [ -d "$osh_dir" ] && [ -f "$DOTPATH/bash/rafale-sre.theme.sh" ]; then
+        mkdir -p "$osh_dir/custom/themes/rafale-sre"
+        ln -sfn "$DOTPATH/bash/rafale-sre.theme.sh" "$osh_dir/custom/themes/rafale-sre/rafale-sre.theme.sh"
+    fi
 }
 
 setup_root_loader() {
+    local quoted_dotpath
+    printf -v quoted_dotpath '%q' "$DOTPATH"
     _sudo bash -c "cat << 'EOF' > /root/.bashrc_rafale
-export DOTPATH='$DOTPATH'
+export DOTPATH=${quoted_dotpath}
 [ -f \"\$DOTPATH/common/loader.sh\" ] && . \"\$DOTPATH/common/loader.sh\"
 EOF"
-    if ! _sudo grep -q '.bashrc_rafale' /root/.bashrc; then
+    if ! _sudo test -f /root/.bashrc || ! _sudo grep -q '.bashrc_rafale' /root/.bashrc; then
         _sudo bash -c "echo 'source /root/.bashrc_rafale' >> /root/.bashrc"
     fi
 }

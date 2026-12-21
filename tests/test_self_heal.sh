@@ -24,6 +24,7 @@ trap cleanup EXIT
 source scripts/self_heal.sh
 
 # Mock commands for testing
+# shellcheck disable=SC2329
 command() {
     if [[ "$1" == "-v" ]]; then
         local tool
@@ -37,6 +38,7 @@ command() {
     builtin command "$@"
 }
 
+# shellcheck disable=SC2329
 hash() {
     local arg
     for arg in "$@"; do
@@ -49,10 +51,7 @@ hash() {
     return 0
 }
 
-whoami() {
-    echo "testuser"
-}
-
+# shellcheck disable=SC2329
 date() {
     if [[ "$1" == "+%s" ]]; then
         echo "${MOCK_DATE:-1000000}"
@@ -92,7 +91,8 @@ test_missing_tools() {
     MOCK_DATE=1000000
 
     # mock install_functions.sh in a separate temp directory to avoid modifying the real source tree
-    local TEMP_DOTPATH="/tmp/mock_dotpath"
+    local TEMP_DOTPATH
+    TEMP_DOTPATH="$(mktemp -d)"
     mkdir -p "$TEMP_DOTPATH/scripts"
 
     cat << 'INNER_EOF' > "$TEMP_DOTPATH/scripts/install_functions.sh"
@@ -111,7 +111,7 @@ INNER_EOF
     dcheck --force
 
     # wait for background process
-    sleep 0.2
+    sleep 0.3
 
     # restore DOTPATH
     export DOTPATH="$OLD_DOTPATH"
@@ -124,13 +124,18 @@ INNER_EOF
 
     local content
     content=$(cat "$XDG_CACHE_HOME/dotfiles/dcheck_report")
-    if ! echo "$content" | grep -q "eza"; then
-        echo "FAIL: 'eza' not found in report"
+    if ! echo "$content" | grep -q "failed:eza"; then
+        echo "FAIL: 'failed:eza' not found in report (got: $content)"
         return 1
     fi
 
-    if ! echo "$content" | grep -q "bat"; then
-        echo "FAIL: 'bat' not found in report"
+    if ! echo "$content" | grep -q "failed:bat"; then
+        echo "FAIL: 'failed:bat' not found in report (got: $content)"
+        return 1
+    fi
+
+    if [[ -f "$XDG_CACHE_HOME/dotfiles/last_check" ]]; then
+        echo "FAIL: Cache file should not be updated when tools remain missing"
         return 1
     fi
 

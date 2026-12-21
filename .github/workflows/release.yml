@@ -20,27 +20,38 @@ jobs:
 
       - name: Extract Changelog for this version
         id: extract_changelog
+        env:
+          TARGET_TAG: ${{ github.ref_name }}
         run: |
           python3 -c "
-          import sys
+          import os
           import re
+          import sys
 
+          target_tag = os.environ.get('TARGET_TAG', '')
           try:
               with open('CHANGELOG.md', 'r', encoding='utf-8') as f:
                   lines = f.readlines()
           except FileNotFoundError:
               lines = []
 
+          header_re = re.compile(r'^(?:[# ]*\[|## \[)([^\]]+)\]')
           extracted = []
           in_block = False
 
           for line in lines:
-              if re.match(r'^[# ]*\[v|^## \[v', line):
+              m = header_re.match(line)
+              if m:
                   if in_block:
                       break
-                  in_block = True
+                  if not target_tag or m.group(1) == target_tag:
+                      in_block = True
               if in_block:
                   extracted.append(line)
+
+          if not extracted:
+              print(f'Error: Changelog section for {target_tag} not found.', file=sys.stderr)
+              sys.exit(1)
 
           # 100行を超えていたら20行に強制カット
           if len(extracted) > 100:

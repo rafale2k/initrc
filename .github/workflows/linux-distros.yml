@@ -123,7 +123,16 @@ jobs:
             fi
           fi
           if command -v bats >/dev/null 2>&1; then
-            bats tests/*.bats
+            bats_rc=0
+            for bf in tests/*.bats; do
+              bats_out=$(bats --print-output-on-failure "$bf" < /dev/null 2>&1) || {
+                bats_rc=1
+                echo "$bats_out"
+                msg=$(printf '%s' "$bats_out" | grep -E '^not ok ' | head -n 5 | tr '\n' ' ')
+                echo "::error file=${bf}::${msg:-bats failed}"
+              }
+            done
+            [ "$bats_rc" -eq 0 ]
           fi
 
   macos-test:
@@ -181,4 +190,14 @@ jobs:
       - name: 🦇 Run bats tests (macOS)
         shell: bash
         timeout-minutes: 3
-        run: bats tests/*.bats
+        run: |
+          bats_rc=0
+          for bf in tests/*.bats; do
+            bats_out=$(bats --print-output-on-failure "$bf" < /dev/null 2>&1) || {
+              bats_rc=1
+              echo "$bats_out"
+              msg=$(printf '%s' "$bats_out" | grep -E '^not ok ' | head -n 5 | tr '\n' ' ')
+              echo "::error file=${bf}::${msg:-bats failed}"
+            }
+          done
+          [ "$bats_rc" -eq 0 ]

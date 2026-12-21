@@ -179,7 +179,7 @@ EOF2
 }
 
 @test "dl: without container and fzf is missing does nothing" {
-  # Remove fzf mock
+  # Remove fzf mock and hide host fzf if installed
   rm -f "$MOCK_DIR/fzf"
 
   run bash -c "
@@ -187,6 +187,13 @@ EOF2
       docker() {
           echo \"docker \$*\" >> \"$LOG_FILE\"
       }
+      command() {
+          if [[ \"\$1\" == \"-v\" && \"\$2\" == \"fzf\" ]]; then
+              return 1
+          fi
+          builtin command \"\$@\"
+      }
+      export -f docker command
       dl
   "
   [ "$status" -eq 0 ]

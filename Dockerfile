@@ -1,33 +1,49 @@
 # syntax=docker/dockerfile:1
 
-ARG ALPINE_IMAGE=alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+# ==========================================
+# 0. 共通ベースステージ (Dependabot が追跡可能な静的 FROM で一元管理)
+# ==========================================
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS base
 
 # ==========================================
-# 1. fzf ダウンロードステージ (公式バイナリの取得)
+# 1. fzf ダウンロードステージ (公式バイナリの取得・整合性検証)
 # ==========================================
-FROM ${ALPINE_IMAGE} AS fzf-downloader
+FROM base AS fzf-downloader
 
-ARG FZF_VERSION=v0.75.0
+SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
+
+ARG FZF_VERSION=v0.76.0
 ARG TARGETARCH
+
+WORKDIR /tmp/fzf
 
 RUN --mount=type=cache,target=/var/cache/apk \
     apk add --no-cache curl tar && \
     case "${TARGETARCH}" in \
-        amd64) ARCH="amd64" ;; \
-        arm64) ARCH="arm64" ;; \
-        arm) ARCH="armv7" ;; \
-        386) ARCH="386" ;; \
-        *) ARCH="amd64" ;; \
+        ""|amd64) ARCH="amd64" ;; \
+        arm64)    ARCH="arm64" ;; \
+        arm)      ARCH="armv7" ;; \
+        ppc64le)  ARCH="ppc64le" ;; \
+        riscv64)  ARCH="riscv64" ;; \
+        s390x)    ARCH="s390x" ;; \
+        *)        echo "Unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
     esac && \
     FZF_VER="${FZF_VERSION#v}" && \
-    curl -fLsS "https://github.com/junegunn/fzf/releases/download/${FZF_VERSION}/fzf-${FZF_VER}-linux_${ARCH}.tar.gz" \
-        | tar xz -C /usr/local/bin fzf && \
-    chmod +x /usr/local/bin/fzf
+    ARCHIVE="fzf-${FZF_VER}-linux_${ARCH}.tar.gz" && \
+    BASE_URL="https://github.com/junegunn/fzf/releases/download/${FZF_VERSION}" && \
+    curl -fLsS -o "${ARCHIVE}" "${BASE_URL}/${ARCHIVE}" && \
+    curl -fLsS -o checksums.txt "${BASE_URL}/fzf_${FZF_VER}_checksums.txt" && \
+    grep "  ${ARCHIVE}\$" checksums.txt | sha256sum -c - && \
+    tar xzf "${ARCHIVE}" -C /usr/local/bin fzf && \
+    chmod +x /usr/local/bin/fzf && \
+    rm -rf /tmp/fzf
 
 # ==========================================
 # 2. Python 仮想環境ビルドステージ
 # ==========================================
-FROM ${ALPINE_IMAGE} AS python-builder
+FROM base AS python-builder
+
+WORKDIR /tmp
 
 RUN --mount=type=cache,target=/var/cache/apk \
     apk upgrade --no-cache && \
@@ -48,7 +64,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # ==========================================
 # 3. dotfiles 整理ステージ (不要ファイル削除・サイズ最小化)
 # ==========================================
-FROM ${ALPINE_IMAGE} AS dotfiles-builder
+FROM base AS dotfiles-builder
 
 SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 
@@ -75,7 +91,7 @@ RUN find . \( -name ".git" -o -name "docs" -o -name "examples" -o -name ".vscode
 # ==========================================
 # 4. 実行ステージ
 # ==========================================
-FROM ${ALPINE_IMAGE} AS runtime
+FROM base AS runtime
 
 LABEL org.opencontainers.image.source="https://github.com/rafale2k/initrc"
 
@@ -123,3 +139,5 @@ RUN ln -sfn /home/rafale/dotfiles/zsh/.zshrc /home/rafale/.zshrc && \
 
 ENV PATH="/opt/venv/bin:/home/rafale/dotfiles/bin:/home/rafale/dotfiles/scripts:${PATH}"
 ENV TERM=xterm-256color
+
+CMD ["/bin/zsh"]

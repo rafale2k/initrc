@@ -3,8 +3,28 @@ name: 🐳 Multi-Platform Compatibility Test
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'requirements.txt'
+      - 'assets/**'
+      - '**/*.md'
+      - '.github/dependabot.yml'
+      - '.github/workflows/docker-publish.yml'
+      - '.github/workflows/dockerhub-readme.yml'
+      - '.github/workflows/release.yml'
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'requirements.txt'
+      - 'assets/**'
+      - '**/*.md'
+      - '.github/dependabot.yml'
+      - '.github/workflows/docker-publish.yml'
+      - '.github/workflows/dockerhub-readme.yml'
+      - '.github/workflows/release.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -142,8 +162,9 @@ jobs:
           fi
 
   macos-test:
-    name: 🍎 macOS latest Build
-    runs-on: macos-latest
+    name: 🍎 macOS 26 Intel Build
+    # macOS arm64 (macos-latest) のキャパシティ不足によるランナー確保失敗を回避
+    runs-on: macos-26-intel
     timeout-minutes: 10
     env:
       DOTPATH: ${{ github.workspace }}

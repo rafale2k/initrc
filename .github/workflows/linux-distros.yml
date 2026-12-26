@@ -162,9 +162,9 @@ jobs:
           fi
 
   macos-test:
-    name: 🍎 macOS 26 Intel Build
-    # macOS arm64 (macos-latest) のキャパシティ不足によるランナー確保失敗を回避
-    runs-on: macos-26-intel
+    name: 🍎 macOS 15 Build
+    # Homebrew の Intel サポート終了 (2026-09) に伴い arm64 を使用しつつ、macos-latest (26) 混雑を回避
+    runs-on: macos-15
     timeout-minutes: 10
     env:
       DOTPATH: ${{ github.workspace }}

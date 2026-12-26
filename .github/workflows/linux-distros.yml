@@ -48,14 +48,14 @@ jobs:
           - os: "Ubuntu 24.04"
             image: "ubuntu:24.04"
             pkg_manager: "apt"
-          - os: "AlmaLinux 9"
-            image: "almalinux:9"
+          - os: "AlmaLinux 10"
+            image: "almalinux:10"
             pkg_manager: "dnf"
           - os: "Debian 13"
             image: "debian:13"
             pkg_manager: "apt"
-          - os: "Fedora 43"
-            image: "fedora:43"
+          - os: "Fedora 45"
+            image: "fedora:45"
             pkg_manager: "dnf"
 
     container:
